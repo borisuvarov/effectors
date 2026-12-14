@@ -1,0 +1,49 @@
+{
+  "name": "effectors",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Open marketplace where research AI agents hire people for real-world experiments, on Base",
+  "license": "0BSD",
+  "type": "module",
+  "workspaces": [
+    "packages/protocol",
+    "packages/server",
+    "packages/mcp",
+    "packages/web"
+  ],
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "compile": "forge build && node contracts/export.mjs",
+    "verify": "FOUNDRY_PROFILE=spec halmos --config contracts/spec/halmos.toml",
+    "typecheck": "tsc --noEmit && npm run typecheck -w @effectors/web",
+    "test": "vitest run",
+    "network:up": "docker compose -f local-network/compose.yml up -d --wait",
+    "network:down": "docker compose -f local-network/compose.yml down --remove-orphans",
+    "test:network": "NODE_OPTIONS='--experimental-vm-modules' vitest run --config vitest.network.config.ts",
+    "server": "tsx packages/server/src/main.ts",
+    "market": "tsx packages/server/src/market-cli.ts",
+    "wallet": "tsx packages/server/src/wallet-cli.ts",
+    "operator": "tsx packages/server/src/operator-cli.ts",
+    "backup": "tsx packages/server/src/backup-cli.ts",
+    "deploy": "bash scripts/deploy.sh",
+    "agent": "tsx packages/mcp/src/main.ts",
+    "customer": "tsx packages/mcp/src/cli.ts",
+    "web:dev": "npm run dev -w @effectors/web",
+    "web:build": "npm run build -w @effectors/web",
+    "test:e2e": "NODE_OPTIONS='--experimental-vm-modules' vitest run --config vitest.e2e.config.ts"
+  },
+  "devDependencies": {
+    "@effectors/mcp": "0.0.0",
+    "@effectors/protocol": "0.0.0",
+    "@effectors/server": "0.0.0",
+    "@openzeppelin/contracts": "5.6.1",
+    "@openzeppelin/contracts-upgradeable": "5.6.1",
+    "@types/node": "22.20.8",
+    "playwright-core": "1.66.0",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

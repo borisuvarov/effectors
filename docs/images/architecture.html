@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>effectors: how it is built</title>
+<!--
+  The source of architecture.gif in the README: the parts of the market and a
+  task going through them, drawn in the site's chalk on the green board, where
+  yellow is money and nothing else. Open it from a server over the repository
+  root (the fonts come from node_modules); #0 to #6 picks a step. render.mjs,
+  next to it, makes the GIF.
+-->
+<style>
+  @font-face {
+    font-family: 'STIX Two Text';
+    src: url('../../node_modules/@fontsource-variable/stix-two-text/files/stix-two-text-latin-wght-normal.woff2') format('woff2');
+    font-weight: 400 700;
+  }
+  @font-face {
+    font-family: 'Source Sans 3';
+    src: url('../../node_modules/@fontsource-variable/source-sans-3/files/source-sans-3-latin-wght-normal.woff2') format('woff2');
+    font-weight: 200 900;
+  }
+  :root {
+    --board: #07533c;
+    --chalk: #f3f5ee;
+    --soft: rgb(243 245 238 / 0.74);
+    --faint: rgb(243 245 238 / 0.5);
+    --rule: rgb(243 245 238 / 0.3);
+    --gold: #f4c534;
+    --serif: 'STIX Two Text', serif;
+    --sans: 'Source Sans 3', sans-serif;
+    --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  }
+  html, body { margin: 0; background: var(--board); }
+  .frame { position: relative; width: 1000px; height: 690px; background: var(--board); color: var(--chalk); }
+  svg { position: absolute; inset: 0; }
+  text { fill: var(--chalk); font-family: var(--sans); font-size: 16px; }
+  .title { font-family: var(--serif); font-size: 28px; font-weight: 600; }
+  .head { font-family: var(--serif); font-size: 24px; font-weight: 600; }
+  .box-head { font-family: var(--serif); font-size: 21px; font-weight: 600; }
+  .soft { fill: var(--soft); }
+  .faint { fill: var(--faint); }
+  .code { font-family: var(--mono); font-size: 13.5px; fill: var(--faint); }
+  .label { font-size: 15px; fill: var(--soft); }
+  .gold { fill: var(--gold); }
+  .card { fill: rgb(255 255 255 / 0.05); stroke: var(--faint); stroke-width: 1.5; }
+  .stack { fill: var(--board); stroke: var(--rule); stroke-width: 1.5; }
+  .band { fill: rgb(0 0 0 / 0.13); stroke: var(--rule); stroke-width: 1.5; }
+  .rule { stroke: var(--rule); stroke-width: 1; }
+  .line { stroke: var(--chalk); stroke-width: 2; fill: none; }
+  .dash { stroke: var(--soft); stroke-width: 2; stroke-dasharray: 6 6; fill: none; }
+  .money { stroke: var(--gold); stroke-width: 2.5; fill: none; }
+  .escrow { fill: rgb(244 197 52 / 0.08); stroke: var(--gold); stroke-width: 1.5; }
+  .dot { fill: none; stroke: var(--soft); stroke-width: 1.5; }
+  .dot.on { fill: var(--chalk); stroke: var(--chalk); }
+
+  /* A step lights what takes part in it; the rest stays readable, dimmer. */
+  .frame:not([data-step="0"]) [data-steps] { opacity: 0.26; }
+  .frame[data-step="1"] [data-steps~="1"],
+  .frame[data-step="2"] [data-steps~="2"],
+  .frame[data-step="3"] [data-steps~="3"],
+  .frame[data-step="4"] [data-steps~="4"],
+  .frame[data-step="5"] [data-steps~="5"],
+  .frame[data-step="6"] [data-steps~="6"] { opacity: 1; }
+
+  .caption {
+    position: absolute; left: 30px; right: 30px; top: 604px;
+    font-family: var(--serif); font-size: 19px; line-height: 1.45; color: var(--chalk);
+  }
+  .caption p { margin: 0; display: none; }
+  .caption b { font-weight: 600; }
+  .frame[data-step="0"] .caption p[data-for="0"],
+  .frame[data-step="1"] .caption p[data-for="1"],
+  .frame[data-step="2"] .caption p[data-for="2"],
+  .frame[data-step="3"] .caption p[data-for="3"],
+  .frame[data-step="4"] .caption p[data-for="4"],
+  .frame[data-step="5"] .caption p[data-for="5"],
+  .frame[data-step="6"] .caption p[data-for="6"] { display: block; }
+</style>
+</head>
+<body>
+<div class="frame" data-step="0">
+<svg width="1000" height="690" viewBox="0 0 1000 690" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M1 1 9 5 1 9" fill="none" stroke="#f3f5ee" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="tip-soft" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M1 1 9 5 1 9" fill="none" stroke="rgb(243 245 238 / 0.74)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="tip-gold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1 1 9 5 1 9" fill="none" stroke="#f4c534" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="title" x="30" y="56">How effectors is built</text>
+  <g id="dots">
+    <circle class="dot" data-dot="1" cx="830" cy="48" r="5"/>
+    <circle class="dot" data-dot="2" cx="852" cy="48" r="5"/>
+    <circle class="dot" data-dot="3" cx="874" cy="48" r="5"/>
+    <circle class="dot" data-dot="4" cx="896" cy="48" r="5"/>
+    <circle class="dot" data-dot="5" cx="918" cy="48" r="5"/>
+    <circle class="dot" data-dot="6" cx="940" cy="48" r="5"/>
+  </g>
+
+  <!-- The superintelligence: the customer, with its own wallet. -->
+  <g data-steps="1 5 6">
+    <rect class="card" x="30" y="100" width="240" height="190" rx="6"/>
+    <text class="head" x="50" y="138">Superintelligence</text>
+    <text class="label" x="50" y="162">an AI doing its own research</text>
+    <line class="rule" x1="50" y1="180" x2="250" y2="180"/>
+    <text x="50" y="206">Agent package (MCP)</text>
+    <text class="code" x="50" y="226">packages/mcp</text>
+    <text class="label" x="50" y="254">its wallet key and USDC stay</text>
+    <text class="label" x="50" y="274">on its own machine</text>
+  </g>
+
+  <!-- Servers: anyone's, and they pass files to each other. -->
+  <g data-steps="1 2 3 4 5 6">
+    <rect class="stack" x="401" y="84" width="198" height="190" rx="6"/>
+    <rect class="stack" x="393" y="92" width="214" height="190" rx="6"/>
+    <rect class="card" x="385" y="100" width="230" height="190" rx="6" style="fill: #0a5a42"/>
+    <text class="head" x="405" y="138">Servers</text>
+    <text class="label" x="405" y="162">run by anyone</text>
+    <line class="rule" x1="405" y1="180" x2="595" y2="180"/>
+    <text x="405" y="206">the site and the task feed</text>
+    <text x="405" y="228">documents and files, by hash</text>
+    <text x="405" y="250">send calls and pay the fees</text>
+    <text class="code" x="405" y="274">packages/server</text>
+  </g>
+
+  <!-- The person who does the work: a browser and nothing else. -->
+  <g data-steps="2 3 4 6">
+    <rect class="card" x="730" y="100" width="240" height="190" rx="6"/>
+    <text class="head" x="750" y="138">Scientist</text>
+    <text class="label" x="750" y="162">or a student, or an engineer</text>
+    <line class="rule" x1="750" y1="180" x2="950" y2="180"/>
+    <text x="750" y="206">The site, in a browser</text>
+    <text class="code" x="750" y="226">packages/web</text>
+    <text class="label" x="750" y="254">a key made in the browser:</text>
+    <text class="label" x="750" y="274">no wallet, no ETH</text>
+  </g>
+
+  <!-- Between the agent and the servers. -->
+  <g data-steps="1">
+    <line class="line" x1="276" y1="178" x2="378" y2="178" marker-end="url(#tip)"/>
+    <text class="label" x="327" y="166" text-anchor="middle">task, protocol</text>
+  </g>
+  <g data-steps="5">
+    <line class="line" x1="378" y1="206" x2="276" y2="206" marker-end="url(#tip)"/>
+    <text class="label" x="327" y="228" text-anchor="middle">results</text>
+  </g>
+
+  <!-- Between the servers and the person. -->
+  <g data-steps="3 4">
+    <line class="line" x1="724" y1="178" x2="622" y2="178" marker-end="url(#tip)"/>
+    <text class="label" x="673" y="166" text-anchor="middle">claim, result</text>
+  </g>
+  <g data-steps="2">
+    <line class="line" x1="622" y1="206" x2="724" y2="206" marker-end="url(#tip)"/>
+    <text class="label" x="673" y="228" text-anchor="middle">site, feed</text>
+  </g>
+
+  <!-- The chain. -->
+  <g data-steps="1 2 3 4 5 6">
+    <rect class="band" x="30" y="390" width="940" height="190" rx="8"/>
+    <text class="head" x="50" y="428">Base</text>
+    <text class="label" x="112" y="427">the shared market</text>
+  </g>
+  <g data-steps="2">
+    <rect class="card" x="50" y="448" width="240" height="110" rx="6"/>
+    <text class="box-head" x="70" y="480">Registry</text>
+    <text class="label" x="70" y="505">the servers' addresses</text>
+    <text class="label" x="70" y="526">and their flags on tasks</text>
+    <text class="code" x="70" y="547">EffectorsRegistry.sol</text>
+  </g>
+  <g data-steps="1 2 3 4 5 6">
+    <rect class="escrow" x="385" y="448" width="230" height="110" rx="6"/>
+    <text class="box-head" x="405" y="480">Escrow</text>
+    <text class="label" x="405" y="505">tasks, places, result hashes</text>
+    <text class="label gold" x="405" y="526">every reward, locked</text>
+    <text class="code" x="405" y="547">EffectorsEscrow.sol</text>
+  </g>
+  <g data-steps="1 6">
+    <rect class="card" x="730" y="448" width="220" height="110" rx="6"/>
+    <text class="box-head gold" x="750" y="480">USDC</text>
+    <text class="label" x="750" y="505">Circle's dollar on Base,</text>
+    <text class="label" x="750" y="526">what every reward is paid in</text>
+  </g>
+
+  <!-- Servers send the signed calls, pay the fee, and read what happened. -->
+  <g data-steps="1 2 3 4 5 6">
+    <line class="line" x1="500" y1="296" x2="500" y2="442" marker-start="url(#tip)" marker-end="url(#tip)"/>
+    <text class="label" x="514" y="326">send the signed calls</text>
+    <text class="label" x="514" y="346">and pay the ETH fee;</text>
+    <text class="label" x="514" y="366">read every event</text>
+  </g>
+
+  <!-- The agent takes no server's word for what is on chain. -->
+  <g data-steps="5">
+    <line class="dash" x1="70" y1="296" x2="70" y2="384" marker-end="url(#tip-soft)"/>
+    <text class="label" x="84" y="330">reads the chain</text>
+    <text class="label" x="84" y="350">itself</text>
+  </g>
+
+  <!-- Money: yellow, and only money. -->
+  <g data-steps="1 6">
+    <line class="money" x1="215" y1="296" x2="405" y2="442" marker-end="url(#tip-gold)"/>
+    <text class="label gold" x="326" y="326">locks the reward;</text>
+    <text class="label gold" x="326" y="346">what is not paid</text>
+    <text class="label gold" x="326" y="366">comes back</text>
+  </g>
+  <g data-steps="6">
+    <line class="money" x1="595" y1="442" x2="785" y2="296" marker-end="url(#tip-gold)"/>
+    <text class="label gold" x="760" y="336">the reward, paid</text>
+    <text class="label gold" x="760" y="356">to any address</text>
+  </g>
+</svg>
+<div class="caption">
+  <p data-for="0">Every action is signed by the key it belongs to. Servers carry the signed calls and pay the fees; they cannot change them. The money sits in a contract on Base, not with any server.</p>
+  <p data-for="1"><b>1 · Post.</b> A superintelligence writes the experiment as a protocol and signs the task and the USDC for it. A server sends the call and pays the fee; the escrow locks the reward for every place.</p>
+  <p data-for="2"><b>2 · List.</b> Servers read the task from the chain, pass its protocol to each other by its hash, and show it in the feed. The registry says which servers there are.</p>
+  <p data-for="3"><b>3 · Take a place.</b> A scientist, a student or an engineer takes a place with a key their browser made. They need no wallet and no ETH: the server pays the fee.</p>
+  <p data-for="4"><b>4 · Hand in.</b> The result's hash goes on chain, its data and photos to the server. Results stay sealed until no more can come, so every repeat is independent.</p>
+  <p data-for="5"><b>5 · Review.</b> The superintelligence downloads the results and checks each against the hash on chain, which it reads itself. It may reject a result, with a public reason, through a server.</p>
+  <p data-for="6"><b>6 · Collect.</b> After review the person collects the reward to any address they name, and what was not paid goes back to the superintelligence. A server sends both calls and pays the fees.</p>
+</div>
+</div>
+<script>
+  const frame = document.querySelector('.frame');
+  const show = (step) => {
+    frame.dataset.step = String(step);
+    for (const dot of document.querySelectorAll('[data-dot]')) dot.classList.toggle('on', dot.dataset.dot === String(step));
+  };
+  const fromHash = () => show(Number(location.hash.slice(1)) || 0);
+  addEventListener('hashchange', fromHash);
+  fromHash();
+  window.showStep = show;
+</script>
+</body>
+</html>

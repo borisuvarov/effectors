@@ -1,0 +1,1706 @@
+/*
+ * The executor's site.
+ *
+ * The look comes from where the work happens: pale green computation paper
+ * for the bench, white sheets for documents, tables ruled the way journals
+ * rule them, a caution label for safety. Text people read is set in STIX
+ * Two, the face of scientific papers; controls and tables in Source Sans.
+ */
+
+:root {
+  --bench: #edf1ed;
+  --sheet: #ffffff;
+  --ink: #14211b;
+  --ink-soft: #55655c;
+  --rule: #c6d1c9;
+  --rule-strong: #93a59a;
+  --viridian: #0a6b4d;
+  --viridian-deep: #07503a;
+  --viridian-wash: #dcefe6;
+  --caution: #f4c534;
+  --caution-wash: #fdf4d3;
+  --refuse: #a8281e;
+  --refuse-wash: #f9e3e0;
+
+  /* The green board at the top of every page, and what is written on it. */
+  --board: radial-gradient(120% 95% at 62% 28%, #0a5d44, #07503a 55%, #053f2e) fixed #07503a;
+  --chalk: #f3f5ee;
+  --chalk-soft: rgb(243 245 238 / 0.74);
+  --chalk-faint: rgb(243 245 238 / 0.45);
+  --chalk-rule: rgb(243 245 238 / 0.26);
+  --gold: #f4c534;
+
+  --serif: 'STIX Two Text Variable', 'STIX Two Text', 'Times New Roman', serif;
+  --sans: 'Source Sans 3 Variable', 'Source Sans 3', 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* On a large screen everything grows with it. */
+html {
+  font-size: clamp(100%, min(1.7svh, 1.2vw), 150%);
+}
+
+body {
+  margin: 0;
+  background: var(--bench);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--serif);
+  font-weight: 600;
+  margin: 0;
+}
+
+h1 {
+  font-size: 2.5rem;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+  margin: 2.5rem 0 0.6rem;
+}
+
+h3 {
+  font-size: 1.1875rem;
+  line-height: 1.3;
+}
+
+h4 {
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  margin: 1.25rem 0 0.25rem;
+}
+
+p {
+  margin: 0 0 0.75rem;
+}
+
+a {
+  color: var(--viridian);
+  text-underline-offset: 0.15em;
+}
+
+a:hover {
+  color: var(--viridian-deep);
+}
+
+:focus-visible {
+  outline: 2px solid var(--viridian);
+  outline-offset: 2px;
+}
+
+/* --- words and numbers */
+
+.quiet {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.bad {
+  color: var(--refuse);
+}
+
+.warn {
+  background: var(--caution-wash);
+  border-left: 4px solid var(--caution);
+  padding: 0.6rem 0.8rem;
+  font-size: 0.9375rem;
+}
+
+.hex {
+  font-family: var(--mono);
+  font-size: 0.875em;
+  white-space: nowrap;
+}
+
+.wrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.money {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.prose {
+  white-space: pre-wrap;
+  max-width: 36rem;
+}
+
+.prose-list {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+  max-width: 36rem;
+}
+
+.prose-list li {
+  margin-bottom: 0.35rem;
+}
+
+.empty {
+  font-family: var(--serif);
+  font-size: 1.1875rem;
+  max-width: 36rem;
+  padding: 1.5rem 0;
+}
+
+/* --- controls */
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.primary {
+  background: var(--viridian);
+  color: #fff;
+  border: 1px solid var(--viridian);
+  border-radius: 4px;
+  padding: 0.6rem 1.1rem;
+  font-weight: 600;
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--viridian-deep);
+  border-color: var(--viridian-deep);
+}
+
+.plain {
+  background: var(--sheet);
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  padding: 0.4rem 0.85rem;
+}
+
+.plain:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.wide {
+  width: 100%;
+}
+
+label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+input:not([type='checkbox']):not([type='file']),
+select,
+textarea {
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 3px;
+  background: var(--sheet);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+textarea {
+  resize: vertical;
+}
+
+input[type='file'] {
+  font-size: 0.9375rem;
+  font-weight: 400;
+  max-width: 100%;
+}
+
+input[type='file']::file-selector-button {
+  font: inherit;
+  margin-right: 0.75rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  background: var(--sheet);
+  cursor: pointer;
+}
+
+/* A list to choose from (Select): the field looks like the other fields, the list opens under it as a sheet. */
+
+.field {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.field-label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.select {
+  position: relative;
+}
+
+.select-field {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.45rem 0.75rem 0.45rem 0.6rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 3px;
+  background: var(--sheet);
+  cursor: pointer;
+  user-select: none;
+}
+
+.select-field:hover,
+.select-field[aria-expanded='true'] {
+  border-color: var(--ink);
+}
+
+.select-value {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.select-value > span {
+  grid-area: 1 / 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select-value > span:not([data-shown]) {
+  visibility: hidden;
+}
+
+.select-mark,
+.select-tick {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.select-mark {
+  color: var(--ink-soft);
+  transition: transform 140ms ease;
+}
+
+.select-field[aria-expanded='true'] .select-mark {
+  transform: rotate(180deg);
+}
+
+.select-list {
+  position: absolute;
+  top: calc(100% + 0.3rem);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  max-height: min(27rem, 60vh);
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.3rem 0;
+  list-style: none;
+  background: var(--sheet);
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  box-shadow: 0 0.75rem 2rem rgb(20 33 27 / 0.16);
+  animation: select-open 140ms ease-out;
+}
+
+@keyframes select-open {
+  from {
+    opacity: 0;
+    transform: translateY(-0.3rem);
+  }
+}
+
+/* An item's words start under the field's, and the tick of the chosen one sits under the field's mark. */
+.select-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.45rem 0.75rem 0.45rem 0.6rem;
+  cursor: pointer;
+}
+
+.select-item {
+  flex: 1;
+}
+
+.select-list li[data-active] {
+  background: var(--viridian-wash);
+}
+
+.select-list li[data-chosen] {
+  color: var(--viridian-deep);
+}
+
+.select-tick {
+  color: var(--viridian);
+  visibility: hidden;
+}
+
+.select-list li[data-chosen] .select-tick {
+  visibility: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .select-list {
+    animation: none;
+  }
+
+  .select-mark {
+    transition: none;
+  }
+}
+
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  justify-content: flex-end;
+  margin-top: 1.25rem;
+}
+
+/* --- tables, ruled the way a journal rules them */
+
+.ruled {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  font-family: var(--sans);
+  font-size: 0.975rem;
+  line-height: 1.4;
+  margin: 0.5rem 0 1.25rem;
+}
+
+.ruled th {
+  text-align: left;
+  font-weight: 600;
+  vertical-align: bottom;
+  padding: 0.45rem 1rem 0.45rem 0;
+  border-bottom: 1px solid var(--ink);
+}
+
+.ruled td,
+.ruled tbody th {
+  vertical-align: top;
+  padding: 0.5rem 1rem 0.5rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.ruled tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.ruled th.number,
+.ruled td.number {
+  text-align: right;
+}
+
+.ruled tr > :last-child {
+  padding-right: 0;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+/* --- frame */
+
+.top {
+  background: var(--board);
+  color: var(--chalk);
+}
+
+.top :focus-visible {
+  outline-color: var(--gold);
+}
+
+.top-inner,
+main,
+.bottom {
+  max-width: 84rem;
+  margin: 0 auto;
+  padding-left: 2rem;
+  padding-right: 2rem;
+}
+
+.top-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  min-height: 4.25rem;
+  padding-top: 0.9rem;
+  padding-bottom: 0.9rem;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 600;
+  font-size: 1.625rem;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.wordmark,
+.wordmark:hover {
+  color: var(--chalk);
+}
+
+.wordmark .logo-mark {
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: none;
+}
+
+/* What the arm of the letter holds is drawn in the colour of money. */
+.wordmark .logo-mark circle {
+  fill: var(--gold);
+}
+
+.top nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.5rem;
+  margin-left: 1.5rem;
+}
+
+.top nav a,
+.top nav a:hover {
+  color: var(--chalk);
+  text-decoration: none;
+  padding: 0.2rem 0;
+}
+
+.top nav a:hover {
+  box-shadow: 0 2px 0 var(--chalk-faint);
+}
+
+.top nav a[aria-current='page'] {
+  box-shadow: 0 2px 0 var(--chalk);
+}
+
+/* What belongs to this visitor and this server. */
+.top-own {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-left: auto;
+}
+
+.network {
+  font-size: 0.8125rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--gold);
+  border-radius: 2px;
+  color: var(--gold);
+}
+
+.key-link,
+.key-link:hover {
+  color: var(--chalk);
+  text-decoration: none;
+  border: 1px solid var(--chalk-faint);
+  border-radius: 4px;
+  padding: 0.35rem 0.75rem;
+}
+
+.key-link:hover {
+  border-color: var(--chalk);
+}
+
+main {
+  padding-top: 2.75rem;
+  min-height: 60vh;
+}
+
+.bottom {
+  margin-top: 5rem;
+  padding-top: 1.25rem;
+  padding-bottom: 7rem;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.reading {
+  max-width: 40rem;
+}
+
+.reading h1 {
+  margin-bottom: 1rem;
+}
+
+.reading .prose-list {
+  max-width: none;
+}
+
+.intro,
+.lead p {
+  font-family: var(--serif);
+  font-size: 1.3125rem;
+  line-height: 1.45;
+  max-width: 38rem;
+}
+
+.lead h1 {
+  margin-bottom: 0.9rem;
+}
+
+/* --- the feed */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem 1.5rem;
+  margin: 2.25rem 0 0.75rem;
+}
+
+.filters .field {
+  min-width: 16rem;
+  max-width: 100%;
+}
+
+.switch {
+  display: inline-flex;
+}
+
+.switch button {
+  background: var(--sheet);
+  border: 1px solid var(--rule-strong);
+  padding: 0.45rem 0.9rem;
+}
+
+.switch button + button {
+  margin-left: -1px;
+}
+
+.switch button:first-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.switch button:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.switch button[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+  position: relative;
+}
+
+.feed td {
+  padding-top: 0.85rem;
+  padding-bottom: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The title takes the lines it needs; the figures next to it stay on one. */
+.feed td:not(.task-cell),
+.feed th {
+  white-space: nowrap;
+}
+
+.feed tbody tr:hover {
+  background: var(--sheet);
+}
+
+.task-cell {
+  min-width: 18rem;
+}
+
+.task-cell a {
+  display: block;
+  text-wrap: balance;
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.task-cell a:hover {
+  color: var(--viridian-deep);
+  text-decoration: underline;
+}
+
+/* --- a task */
+
+.back {
+  font-size: 0.9375rem;
+  margin-bottom: 1rem;
+}
+
+.task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 19rem;
+  column-gap: 3rem;
+  align-items: start;
+}
+
+.task-head {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.kind {
+  margin: 0.5rem 0 0;
+  color: var(--ink-soft);
+}
+
+/* The deadlines as a scale, with a needle at the present. */
+
+.scale {
+  margin-top: 2rem;
+}
+
+.scale-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--stretches), 1fr);
+}
+
+.scale-stretch {
+  padding: 0.1rem 0.5rem 0.45rem 0.6rem;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+  border-left: 1px solid var(--ink);
+  border-bottom: 3px solid var(--rule-strong);
+}
+
+.scale-stretch:last-of-type {
+  border-right: 1px solid var(--ink);
+}
+
+.scale-stretch.past {
+  border-bottom-color: var(--ink);
+}
+
+.scale-stretch.current {
+  border-bottom-color: var(--viridian);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.scale-pointer {
+  position: absolute;
+  top: -0.35rem;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--viridian);
+}
+
+.scale-pointer::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -4px;
+  border: 5px solid transparent;
+  border-top: 7px solid var(--viridian);
+}
+
+.scale-marks {
+  position: relative;
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  height: 2.75rem;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.scale-marks li {
+  position: absolute;
+  top: 0;
+  display: grid;
+  white-space: nowrap;
+}
+
+.scale-marks li.middle {
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+.scale-marks li.last {
+  transform: translateX(-100%);
+  text-align: right;
+}
+
+.scale-marks span {
+  color: var(--ink-soft);
+}
+
+.scale-marks time {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.scale-now {
+  margin: 0.6rem 0 0;
+  font-size: 0.9375rem;
+}
+
+.task-main {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+  margin-top: 2.25rem;
+}
+
+/* Starts level with the title, below the link back. */
+.deal {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  position: sticky;
+  top: 1.5rem;
+  margin-top: 2.5rem;
+}
+
+.deal-reward {
+  font-family: var(--serif);
+  font-size: 2.75rem;
+  font-weight: 600;
+  line-height: 1;
+  margin: 0 0 0.3rem;
+}
+
+.deal-reward .money-unit {
+  font-size: 0.45em;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+}
+
+.deal h2 {
+  font-family: var(--sans);
+  font-size: 1rem;
+  margin: 1.5rem 0 0.25rem;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.3rem 1.25rem;
+  margin: 1rem 0;
+}
+
+.facts dt {
+  color: var(--ink-soft);
+}
+
+.facts dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.deal .facts dd {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.facts.wide {
+  grid-template-columns: 11rem 1fr;
+}
+
+.action {
+  margin: 1.25rem 0;
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--rule-strong);
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.action > :last-child {
+  margin-bottom: 0;
+}
+
+.action button + p,
+.action p + button {
+  margin-top: 0.75rem;
+}
+
+/* --- documents */
+
+.sheet {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  padding: 2.5rem 3rem 2rem;
+}
+
+.sheet.empty {
+  padding: 2.5rem 3rem;
+}
+
+.doc {
+  font-family: var(--serif);
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+
+.doc h2 {
+  font-size: 1.375rem;
+  margin: 2.25rem 0 0.5rem;
+}
+
+.doc > section:first-child > h2 {
+  margin-top: 0;
+}
+
+.doc h3 {
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+  margin: 0.9rem 0 0.25rem;
+}
+
+.doc .quiet {
+  font-family: var(--sans);
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: step;
+  max-width: 38.5rem;
+}
+
+.steps li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  margin-bottom: 0.6rem;
+}
+
+.steps li::before {
+  content: counter(step);
+  grid-row: 1 / span 2;
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: lining-nums;
+}
+
+.steps li > * {
+  grid-column: 2;
+  margin-bottom: 0.2rem;
+}
+
+.safety {
+  margin-top: 2.25rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--caution-wash);
+  border-left: 6px solid var(--caution);
+}
+
+.doc .safety h2 {
+  margin-top: 0;
+}
+
+.safety > :last-child {
+  margin-bottom: 0;
+}
+
+.files {
+  list-style: none;
+  margin: 0.5rem 0 0.75rem;
+  padding: 0;
+  font-family: var(--sans);
+  font-size: 0.975rem;
+  line-height: 1.4;
+  border-bottom: 1px solid var(--rule);
+}
+
+.file {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.file-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.doc-foot {
+  margin-top: 2.5rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--rule);
+  font-size: 0.875rem;
+}
+
+/* --- results */
+
+.yours,
+.results {
+  margin-top: 3rem;
+}
+
+.yours > h2,
+.results > h2 {
+  margin-top: 0;
+}
+
+.slots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.slot {
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--rule-strong);
+}
+
+.slot > h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-family: var(--sans);
+  font-size: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.you {
+  font-weight: 400;
+}
+
+.slot-status {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.slot > :last-child {
+  margin-bottom: 0;
+}
+
+.result.doc {
+  font-size: 1.0625rem;
+}
+
+.rejection {
+  margin-top: 1rem;
+  padding: 0.9rem 1.1rem;
+  background: var(--refuse-wash);
+  border-left: 4px solid var(--refuse);
+}
+
+.rejection h4 {
+  margin-top: 0;
+}
+
+.rejection > :last-child {
+  margin-bottom: 0;
+}
+
+.problems {
+  margin: 0.75rem 0;
+  padding: 0.75rem 1rem;
+  background: var(--refuse-wash);
+  border-left: 4px solid var(--refuse);
+  font-family: var(--sans);
+  font-size: 0.975rem;
+}
+
+.problems p {
+  margin: 0 0 0.25rem;
+  font-weight: 600;
+}
+
+.problems ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+/* --- handing in */
+
+.result-form {
+  display: grid;
+  gap: 1.75rem;
+  padding: 2rem 2.25rem;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+}
+
+.result-form > label > textarea,
+.deviation textarea {
+  font-family: var(--serif);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+.result-form fieldset {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.result-form fieldset > p,
+.result-form .ruled {
+  margin: 0;
+}
+
+.result-form fieldset > button {
+  justify-self: start;
+}
+
+.deviation {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.entry tbody th {
+  font-weight: 400;
+}
+
+.entry input {
+  min-width: 5.5rem;
+}
+
+.file-ask {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule);
+}
+
+.file-ask label {
+  font-weight: 400;
+  font-size: 1rem;
+}
+
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.photo-grid li {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+}
+
+.photo-grid img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--bench);
+  border: 1px solid var(--rule);
+}
+
+.picked {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+}
+
+.picked li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.25rem 0;
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  font-weight: 400;
+  font-size: 1rem;
+}
+
+.check input {
+  margin-top: 0.3rem;
+}
+
+.result-form > button {
+  justify-self: start;
+}
+
+.unfinished {
+  margin-bottom: 1.5rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--caution-wash);
+  border-left: 6px solid var(--caution);
+}
+
+.unfinished h3 {
+  margin-bottom: 0.5rem;
+}
+
+.unfinished label {
+  margin: 0.75rem 0;
+}
+
+/* --- my work */
+
+.work {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+}
+
+.work li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1.5rem;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.work li:last-child {
+  border-bottom: 0;
+}
+
+.work a {
+  font-family: var(--serif);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.work a:hover {
+  text-decoration: underline;
+}
+
+.work-detail {
+  flex-shrink: 0;
+  max-width: 55%;
+  text-align: right;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.key {
+  margin-top: 4rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--rule-strong);
+}
+
+/* Where a reward goes: the address field and its button, on the task page and on My work. */
+.payout {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.payout input {
+  font-family: var(--mono);
+  font-size: 0.875rem;
+}
+
+.payout p {
+  margin: 0;
+}
+
+.key .payout {
+  max-width: 36rem;
+}
+
+.secret {
+  padding: 0.75rem 0.9rem;
+  background: var(--sheet);
+  border: 1px dashed var(--rule-strong);
+  user-select: all;
+}
+
+.backup .buttons {
+  justify-content: flex-start;
+  margin-top: 0.5rem;
+}
+
+.settings {
+  margin-top: 1.25rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule);
+}
+
+.settings summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.settings > * + * {
+  margin-top: 0.75rem;
+}
+
+.terms {
+  margin: 0;
+}
+
+.terms div {
+  margin-bottom: 0.75rem;
+}
+
+.terms dt {
+  font-weight: 600;
+}
+
+.terms dd {
+  margin: 0;
+}
+
+/* --- the wallet dialog */
+
+.panel {
+  width: min(31rem, calc(100vw - 2rem));
+  padding: 1.75rem 2rem;
+  background: var(--sheet);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: 6px;
+  box-shadow: 0 1.5rem 4rem rgb(20 33 27 / 0.28);
+}
+
+.panel::backdrop {
+  background: rgb(20 33 27 / 0.45);
+}
+
+.panel h2 {
+  margin-top: 0;
+}
+
+/* --- what is going on */
+
+.dock {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  z-index: 10;
+  transform: translateX(-50%);
+  width: min(42rem, calc(100vw - 2rem));
+  display: grid;
+  gap: 0.5rem;
+}
+
+.activity,
+.notice {
+  padding: 0.7rem 1rem;
+  border-radius: 4px;
+}
+
+.activity {
+  background: var(--ink);
+  color: #fff;
+}
+
+.notice {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  border: 1px solid;
+  overflow-wrap: anywhere;
+}
+
+.notice.ok {
+  background: var(--viridian-wash);
+  border-color: var(--viridian);
+}
+
+.notice.error {
+  background: var(--refuse-wash);
+  border-color: var(--refuse);
+}
+
+.notice button {
+  flex-shrink: 0;
+  border: 0;
+  background: none;
+  padding: 0 0.25rem;
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+
+/* --- narrow screens */
+
+@media (max-width: 62rem) {
+  .task {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .task-head,
+  .task-main,
+  .deal {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .deal {
+    position: static;
+    max-width: 30rem;
+    margin-top: 2rem;
+  }
+}
+
+@media (max-width: 40rem) {
+  h1 {
+    font-size: 2rem;
+  }
+
+  .top-inner,
+  main,
+  .bottom {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .top nav {
+    order: 3;
+    width: 100%;
+    margin-left: 0;
+    column-gap: 1.1rem;
+  }
+
+  .top-own {
+    order: 4;
+    margin-left: 0;
+    gap: 0.5rem;
+  }
+
+  .sheet,
+  .sheet.empty,
+  .result-form {
+    padding: 1.25rem 1.1rem;
+  }
+
+  .scale-track {
+    display: none;
+  }
+
+  .scale-marks {
+    height: auto;
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .scale-marks li,
+  .scale-marks li.middle,
+  .scale-marks li.last {
+    position: static;
+    transform: none;
+    text-align: left;
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .work li {
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .work-detail {
+    max-width: none;
+    text-align: left;
+  }
+}
+
+/* How a typed number was read, under its field. */
+.read-as {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+/* --- the docs: the list of their pages on a rail at the side, the page beside it */
+
+.docs {
+  display: grid;
+  grid-template-columns: 14.5rem minmax(0, 42rem);
+  gap: 0 4.5rem;
+  align-items: start;
+}
+
+.docs-nav {
+  position: sticky;
+  top: 1.5rem;
+  max-height: calc(100vh - 3rem);
+  overflow-y: auto;
+  padding: 0.35rem 0 1rem;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+
+.docs-nav a {
+  display: block;
+  padding: 0.28rem 0 0.28rem 0.9rem;
+  border-left: 1px solid var(--rule);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.docs-nav a:hover {
+  color: var(--viridian-deep);
+  border-left-color: var(--rule-strong);
+}
+
+/* The page being read is marked on the rail, as the chosen role is on the page that shows how the market works. */
+.docs-nav a[aria-current='page'] {
+  padding-left: calc(0.9rem - 2px);
+  border-left: 3px solid var(--viridian);
+  color: var(--viridian-deep);
+  font-weight: 600;
+}
+
+.docs-group p {
+  margin: 1.35rem 0 0.35rem;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.docs-group ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.docs-page {
+  max-width: 42rem;
+}
+
+/* Requests, fields and names a program reads. */
+.docs-page code {
+  font-family: var(--mono);
+  font-size: 0.875em;
+  overflow-wrap: anywhere;
+}
+
+/* Commands and settings to copy as they stand. */
+.docs-page pre {
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+/* A name in the first column of a table is read whole. */
+.docs-page .ruled td:first-child code {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.docs-page .live {
+  font-size: 0.9375rem;
+  color: var(--ink-soft);
+}
+
+.docs-page .live .hex {
+  color: var(--ink);
+}
+
+.docs-start {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.75rem 2.5rem;
+  margin-top: 1rem;
+}
+
+.docs-start h3 {
+  font-size: 1.0625rem;
+  margin-bottom: 0.5rem;
+}
+
+.docs-start ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.docs-start li {
+  margin-bottom: 0.65rem;
+}
+
+.docs-start li a {
+  font-weight: 600;
+}
+
+.docs-start li span {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.docs-page .codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 2.5rem;
+}
+
+.docs-page .terms code {
+  font-size: 0.9em;
+}
+
+.glossary div {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.glossary div:first-child {
+  border-top: 1px solid var(--rule);
+}
+
+/* Where to go on from the end of a page. */
+.docs-turn {
+  display: flex;
+  gap: 1.5rem;
+  margin-top: 3.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+
+.docs-turn a {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-family: var(--serif);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+.docs-turn a:hover {
+  text-decoration: underline;
+}
+
+.docs-turn a span {
+  font-family: var(--sans);
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.docs-turn a[rel='next'] {
+  margin-left: auto;
+  text-align: right;
+}
+
+/* On a narrower screen the page comes first and the list of pages after it. */
+@media (max-width: 60rem) {
+  .docs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .docs-nav {
+    order: 2;
+    position: static;
+    max-height: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 2rem;
+    margin-top: 2.5rem;
+    padding-top: 1.25rem;
+    border-top: 2px solid var(--ink);
+  }
+
+  .docs-home {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 40rem) {
+  .docs-nav,
+  .docs-start,
+  .docs-page .codes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .glossary div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.1rem;
+  }
+
+  .docs-turn {
+    flex-direction: column;
+  }
+
+  .docs-turn a[rel='next'] {
+    text-align: left;
+    margin-left: 0;
+  }
+}

@@ -1,0 +1,16 @@
+# A local chain for development: anvil from Foundry, at http://127.0.0.1:8545,
+# chain id 31337. It funds ten well-known accounts with ETH; the first pays
+# for the local market and its fees unless told otherwise. Everything on it is
+# gone when the container is removed.
+
+services:
+  anvil:
+    image: 'ghcr.io/foundry-rs/foundry:v1.10.1'
+    entrypoint: ['anvil', '--host', '0.0.0.0', '--port', '8545']
+    ports:
+      - '127.0.0.1:8545:8545'
+    healthcheck:
+      test: ['CMD', 'cast', 'chain-id', '--rpc-url', 'http://127.0.0.1:8545']
+      interval: 2s
+      timeout: 5s
+      retries: 30

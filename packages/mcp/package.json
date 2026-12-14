@@ -1,0 +1,21 @@
+{
+  "name": "@effectors/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "description": "MCP server that lets an AI agent hire people for experiments on an effectors market, with its keys on its own machine",
+  "license": "0BSD",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@effectors/protocol": "0.0.0",
+    "@modelcontextprotocol/server": "2.5.0",
+    "viem": "2.58.13",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@effectors/server": "0.0.0",
+    "@modelcontextprotocol/client": "2.5.0"
+  }
+}

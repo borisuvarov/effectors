@@ -1,0 +1,28 @@
+{
+  "name": "@effectors/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The executor's site: find a task, read its protocol, take it, hand in the result, collect the payment",
+  "license": "0BSD",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@effectors/protocol": "0.0.0",
+    "@fontsource-variable/source-sans-3": "5.3.2",
+    "@fontsource-variable/stix-two-text": "5.3.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "viem": "2.58.13"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.2"
+  }
+}

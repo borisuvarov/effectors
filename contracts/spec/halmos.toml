@@ -1,0 +1,8 @@
+# The options of `npm run verify` and of mutate.py. They are kept here, not on
+# the command line, because Halmos ranks its command line above a check's own
+# `@custom:halmos` annotation, and the refund check needs a longer time limit
+# than the rest: on the command line its annotation would not count.
+[global]
+forge-build-out = "contracts/spec-out"
+loop = 8
+solver-timeout-assertion = 120000

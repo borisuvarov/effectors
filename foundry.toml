@@ -1,0 +1,30 @@
+# Solidity build of the market's contracts: `npm run compile`.
+[profile.default]
+src = "contracts/src"
+out = "contracts/out"
+cache_path = "contracts/cache"
+libs = ["node_modules"]
+solc_version = "0.8.39"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+via_ir = true
+ignored_warnings_from = ["node_modules"]
+remappings = [
+  "@openzeppelin/contracts/=node_modules/@openzeppelin/contracts/",
+  "@openzeppelin/contracts-upgradeable/=node_modules/@openzeppelin/contracts-upgradeable/",
+]
+
+[lint]
+# Deadlines are block times on purpose. Withdrawing from the registry does emit
+# an event; the linter misses it.
+exclude_lints = ["block-timestamp", "missing-events-access-control"]
+
+# The formal checks of contracts/spec, run by Halmos: `npm run verify`. Built
+# apart from the market's contracts, whose build stays as it is.
+[profile.spec]
+test = "contracts/spec"
+out = "contracts/spec-out"
+cache_path = "contracts/spec-cache"
+# The checks deploy the contracts with `new`, as they are, for Halmos to run.
+dynamic_test_linking = false

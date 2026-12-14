@@ -1,0 +1,60 @@
+# One effectors server on Base or Base Sepolia.
+#
+#   cp server.env.example server.env    # then fill it in
+#   docker compose up --build -d
+#
+# The site and the API are then on http://localhost:3001, on this machine only.
+#
+# To serve them to everyone over HTTPS: point a domain at this machine, open
+# ports 80 and 443, put EFFECTORS_DOMAIN=<the domain> in a file named .env
+# beside this one, set EFFECTORS_PUBLIC_URL=https://<the domain> and
+# EFFECTORS_TRUST_PROXY=1 in server.env, and start with the proxy:
+#
+#   docker compose --profile https up --build -d
+#
+# Caddy gets and renews the certificate from Let's Encrypt by itself. It runs in
+# the host's network, which takes Docker on Linux (Docker Desktop has it only
+# when turned on in its settings). To set all this up on a rented machine from
+# your own computer: npm run deploy -- <ssh address> --domain <the domain>.
+
+# Logs kept per container, so that they do not fill the disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '5'
+
+services:
+  server:
+    build: .
+    image: effectors-server
+    restart: unless-stopped
+    logging: *logging
+    env_file: server.env
+    ports:
+      - '127.0.0.1:3001:3001'
+    volumes:
+      - 'server-data:/data'
+
+  https:
+    image: caddy:2
+    profiles: [https]
+    restart: unless-stopped
+    logging: *logging
+    depends_on: [server]
+    # Ports 80 and 443 of the host itself, not Docker's forwarding to them:
+    # Docker hands an IPv6 visitor on under its own address, and every such
+    # visitor would share one rate limit. Caddy reaches the server at the
+    # port it is published on, 127.0.0.1:3001.
+    network_mode: host
+    environment:
+      EFFECTORS_DOMAIN: ${EFFECTORS_DOMAIN:-localhost}
+    volumes:
+      - './Caddyfile:/etc/caddy/Caddyfile:ro'
+      - 'caddy-data:/data'
+      - 'caddy-config:/config'
+
+volumes:
+  server-data:
+  caddy-data:
+  caddy-config:

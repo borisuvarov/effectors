@@ -1,0 +1,18 @@
+# The HTTPS proxy in front of an effectors server: `docker compose --profile https up -d`.
+# Caddy gets a certificate for the domain by itself. It runs in the host's network,
+# so it sees each visitor's own address, IPv6 included, and puts it last in
+# X-Forwarded-For, which the server reads with EFFECTORS_TRUST_PROXY=1.
+
+{
+	# Nothing reconfigures Caddy while it runs; a change takes a restart.
+	admin off
+}
+
+{$EFFECTORS_DOMAIN} {
+	encode zstd gzip
+	# A browser that has been here once asks only over HTTPS for a year, so
+	# nobody on the way can hand it a plain-http copy of the site that takes
+	# the backup of an executor key. Subdomains are left out: they may not be ours.
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:3001
+}

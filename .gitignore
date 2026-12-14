@@ -1,0 +1,13 @@
+node_modules/
+.DS_Store
+*.log
+.effectors/
+packages/web/dist/
+server.env
+contracts/out/
+contracts/cache/
+.env
+backups/
+contracts/spec-out/
+contracts/spec-cache/
+.halmos/

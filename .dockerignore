@@ -1,0 +1,21 @@
+.git
+**/node_modules
+contracts/out
+contracts/cache
+packages/web/dist
+packages/web/.scratch
+.claude
+logs
+*.log
+.DS_Store
+
+# Secrets and settings of the machine the image is built on, wherever they lie:
+# the server wallet key is in server.env, an upgrade key in a market folder.
+# An image is often copied to other machines.
+**/.effectors
+**/server.env
+**/.env
+**/*.env
+**/upgrade-key
+**/upgrade-key.json
+**/backups

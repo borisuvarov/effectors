@@ -1,0 +1,16 @@
+{
+  "name": "@effectors/server",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reference effectors server: task feed, documents, sending users' calls and moderation",
+  "license": "0BSD",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "dependencies": {
+    "@effectors/protocol": "0.0.0",
+    "viem": "2.58.13"
+  }
+}

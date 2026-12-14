@@ -1,0 +1,1635 @@
+/*
+ * The landing page and the diagram behind it: two screens of green board.
+ *
+ * The board is where a question is put, in chalk. The first screen says one
+ * thing to a person who could do the work: four steps from a task to the
+ * money. The second has one diagram: who takes part in a task and what each
+ * of them does at every step, and beside it what each role gets, for the
+ * role the reader picks. On both, yellow chalk is money
+ * and nothing else, so the eye can follow the reward to the person who did
+ * the work. What moves, moves only to show a step; everything can be read at
+ * any moment.
+ */
+
+body.on-landing {
+  background: var(--board);
+}
+
+/* The top line, then the board, which takes the rest of the screen. */
+.board {
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.landing {
+  width: 100%;
+  max-width: 84rem;
+  margin: 0 auto;
+  padding: 0 2rem;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  color: var(--chalk);
+}
+
+.landing a,
+.landing a:hover {
+  color: var(--chalk);
+}
+
+.landing :focus-visible {
+  outline-color: var(--gold);
+}
+
+.landing .unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* --- the first screen: what a person does here and what they get */
+
+.landing[data-page='landing'] {
+  grid-template-rows: 1fr auto;
+}
+
+.landing .pitch {
+  align-self: center;
+  padding: clamp(1rem, 3svh, 2.5rem) 0;
+}
+
+.landing .pitch h1 {
+  font-size: clamp(2rem, min(4.3vw, 8.4svh), 3.75rem);
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+}
+
+.landing .pitch .lede {
+  max-width: 39rem;
+  margin: clamp(0.9rem, 2.6svh, 1.6rem) 0 0;
+  font-size: 1.3125rem;
+}
+
+.landing .pitch .start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.25rem;
+  margin: clamp(1.1rem, 3.4svh, 2.1rem) 0 0;
+  font: 400 1rem/1.4 var(--sans);
+  color: var(--chalk-soft);
+}
+
+.landing .pitch .go {
+  padding: 0.8rem 1.5rem;
+  font-size: 1.1875rem;
+}
+
+/* The way from a task to the money: a chalk line with a stop for each step, and a coin that runs along it once. */
+.landing .path {
+  --dot: 0.8rem;
+  --coin: 1.5rem;
+  position: relative;
+  margin-top: clamp(1.75rem, 7svh, 4.5rem);
+}
+
+.landing .path ol {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landing .path ol::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: calc(var(--coin) / 2 - 1px);
+  width: 75%;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--chalk-soft);
+  transform-origin: left;
+  animation: path-draw 2.2s cubic-bezier(0.45, 0, 0.55, 1) 0.3s both;
+}
+
+.landing .path li {
+  position: relative;
+  padding: calc(var(--coin) + 0.9rem) 1.5rem 0 0;
+  font: 400 1rem/1.4 var(--sans);
+  color: var(--chalk-soft);
+  animation: path-step 0.5s ease-out both;
+}
+
+.landing .path li:nth-child(1) {
+  animation-delay: 0.3s;
+}
+
+.landing .path li:nth-child(2) {
+  animation-delay: 0.95s;
+}
+
+.landing .path li:nth-child(3) {
+  animation-delay: 1.6s;
+}
+
+.landing .path li:nth-child(4) {
+  animation-delay: 2.3s;
+}
+
+.landing .path li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: calc((var(--coin) - var(--dot)) / 2);
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+  background: var(--chalk);
+}
+
+.landing .path li b {
+  display: block;
+  margin-bottom: 0.2rem;
+  font: 500 1.5rem/1.2 var(--serif);
+  color: var(--chalk);
+}
+
+.landing .path li .n {
+  margin-right: 0.2rem;
+  color: var(--chalk-faint);
+}
+
+.landing .path li[data-paid] b,
+.landing .path li[data-paid] .n {
+  color: var(--gold);
+}
+
+/* The last stop is the coin itself. */
+.landing .path li[data-paid]::before {
+  content: none;
+}
+
+.landing .path .coin {
+  position: absolute;
+  left: 75%;
+  top: 0;
+  width: var(--coin);
+  height: var(--coin);
+  margin: 0 0 0 calc((var(--coin) - var(--dot)) / -2);
+  box-shadow: inset 0 0 0 3px rgb(140 100 0 / 0.5);
+  animation: coin-run 2.2s cubic-bezier(0.45, 0, 0.55, 1) 0.3s both;
+}
+
+.landing .path .coin::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  opacity: 0;
+  animation: ring 1.6s ease-out 2.6s 2;
+}
+
+@keyframes path-draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes path-step {
+  from {
+    opacity: 0;
+    transform: translateY(0.4rem);
+  }
+}
+
+@keyframes coin-run {
+  from {
+    left: 0;
+  }
+}
+
+.landing .terms {
+  margin: clamp(1.25rem, 4svh, 2.5rem) 0 0;
+  font-size: 1rem;
+  line-height: 1.45;
+  color: var(--chalk-soft);
+}
+
+.landing .terms a {
+  margin-left: 0.5rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* --- what it is, in two sentences and one more */
+
+.landing .opening {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 22rem);
+  column-gap: 3rem;
+  align-items: end;
+  padding: clamp(1rem, 3.2svh, 2.25rem) 0 clamp(0.75rem, 2.6svh, 1.75rem);
+}
+
+.landing h1 {
+  font-size: clamp(1.75rem, min(0.7rem + 1.75vw, 5.4svh), 2.75rem);
+  font-weight: 500;
+  line-height: 1.06;
+  letter-spacing: -0.016em;
+}
+
+.landing h1 span {
+  display: block;
+}
+
+.landing h1 span + span {
+  margin-top: 0.18em;
+}
+
+.landing .lede {
+  font-family: var(--serif);
+  font-size: 1.125rem;
+  line-height: 1.45;
+  color: var(--chalk-soft);
+  margin: 0 0 0.2rem;
+}
+
+/* --- the diagram
+ *
+ * Columns: the participants' names, one column per step, the roles.
+ * Rows: the step buttons, the superintelligence, the contract, you, the
+ * server, the caption. Every line between the lanes is drawn inside the
+ * contract's row: the superintelligence's lane runs --reach above that row,
+ * yours --reach below it, and the money sits in its middle.
+ */
+
+.landing .chart {
+  --name-w: 12rem;
+  --roles-w: 17.5rem;
+  --core: 5.25rem;
+  --band: 2.2rem;
+  --reach: 1.3rem;
+  --dot: 0.8rem;
+  /* Where the lines are, in an element that fills the contract's row. */
+  --y-ai: calc(0% - var(--reach));
+  --y-band-top: calc(50% - var(--band) / 2);
+  --y-band-bottom: calc(50% + var(--band) / 2);
+  --y-you: calc(100% + var(--reach));
+  /* How far a line stops short of a dot. */
+  --clear: 0.7rem;
+
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--name-w) repeat(6, minmax(0, 1fr)) var(--roles-w);
+  grid-template-rows: auto auto var(--core) auto auto auto;
+  /* Room to spare goes above and below it. */
+  align-self: center;
+  font-family: var(--sans);
+}
+
+/* The light on the step being shown. */
+.landing .light {
+  grid-column: var(--col);
+  grid-row: 1 / 6;
+  border-radius: 0.6rem;
+  background: linear-gradient(rgb(243 245 238 / 0.085), rgb(243 245 238 / 0.04) 70%, rgb(243 245 238 / 0));
+  opacity: 0;
+  transition: opacity 0.6s;
+  pointer-events: none;
+}
+
+.landing .light[data-phase='now'] {
+  opacity: 1;
+}
+
+.landing .step {
+  grid-column: var(--col);
+  grid-row: 1;
+  justify-self: center;
+  align-self: start;
+  margin: 0.45rem 0 0.6rem;
+  padding: 0.3rem 0.45rem;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--chalk-soft);
+  font: 600 0.9375rem/1.2 var(--sans);
+  white-space: nowrap;
+  position: relative;
+}
+
+.landing .step .n {
+  font: 500 1.0625rem/1 var(--serif);
+  color: var(--chalk-faint);
+  margin-right: 0.15rem;
+}
+
+.landing .step:hover,
+.landing .step[aria-current='step'] {
+  color: var(--chalk);
+}
+
+.landing .step[aria-current='step'] .n {
+  color: var(--chalk);
+}
+
+.landing .step::after {
+  content: '';
+  position: absolute;
+  left: 0.45rem;
+  right: 0.45rem;
+  bottom: 0;
+  height: 2px;
+  background: var(--chalk);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.4s;
+}
+
+.landing .step[aria-current='step']::after {
+  transform: scaleX(1);
+}
+
+/* --- the participants */
+
+.landing .lane {
+  grid-column: 1;
+  margin: 0;
+  padding-right: 1rem;
+  font: 500 1.3125rem/1.15 var(--serif);
+}
+
+.landing .lane span {
+  display: block;
+  margin-top: 0.15rem;
+  font: 400 0.875rem/1.3 var(--sans);
+  color: var(--chalk-soft);
+}
+
+.landing .lane[data-lane='ai'] {
+  grid-row: 2;
+  align-self: end;
+  padding-bottom: calc(var(--reach) + 0.5rem);
+}
+
+.landing .lane[data-lane='contract'] {
+  grid-row: 3;
+  align-self: center;
+}
+
+.landing .lane[data-lane='you'] {
+  grid-row: 4;
+  align-self: start;
+  padding-top: calc(var(--reach) + 0.5rem);
+}
+
+.landing .lane[data-lane='server'] {
+  grid-row: 5;
+  align-self: start;
+  padding-top: calc(var(--reach) + 1.4rem);
+}
+
+/* A lane's line runs under its name and stops at the last step. */
+.landing .rule {
+  grid-column: 1 / 8;
+  position: relative;
+  pointer-events: none;
+}
+
+.landing .rule::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: calc((100% - var(--name-w)) / 12);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--chalk-rule);
+}
+
+.landing .rule[data-lane='ai'] {
+  grid-row: 2;
+}
+
+.landing .rule[data-lane='ai']::before {
+  bottom: calc(var(--reach) - 1px);
+  /* Its part ends with the review, at the end of that step's bar. */
+  right: calc((100% - var(--name-w)) / 6 + 0.9rem);
+}
+
+.landing .rule[data-lane='you'] {
+  grid-row: 4;
+}
+
+.landing .rule[data-lane='you']::before {
+  top: calc(var(--reach) - 1px);
+}
+
+.landing .rule[data-lane='server'] {
+  grid-row: 5;
+}
+
+.landing .rule[data-lane='server']::before {
+  top: calc(var(--reach) + 0.9rem - 1px);
+  background: repeating-linear-gradient(90deg, var(--chalk-rule) 0 0.55rem, transparent 0.55rem 1.05rem);
+}
+
+/* --- what happens at each step: a dot on the lane, or a stretch of time */
+
+.landing .mark {
+  grid-column: var(--col);
+  position: relative;
+  margin: 0;
+  padding: 0 0.35rem;
+  text-align: center;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  color: var(--chalk-soft);
+  transition: opacity 0.5s;
+}
+
+.landing .mark b {
+  display: block;
+  font-weight: 600;
+  color: var(--chalk);
+}
+
+.landing .mark[data-lane='ai'] {
+  grid-row: 2;
+  align-self: end;
+  padding-bottom: calc(var(--reach) + 0.8rem);
+}
+
+.landing .mark[data-lane='you'] {
+  grid-row: 4;
+  align-self: start;
+  padding-top: calc(var(--reach) + 0.8rem);
+}
+
+.landing .mark::before,
+.landing .mark::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: var(--dot);
+  height: var(--dot);
+  margin-left: calc(var(--dot) / -2);
+  border-radius: 50%;
+}
+
+.landing .mark::before {
+  background: var(--chalk);
+}
+
+.landing .mark[data-lane='ai']::before,
+.landing .mark[data-lane='ai']::after {
+  bottom: calc(var(--reach) - var(--dot) / 2);
+}
+
+.landing .mark[data-lane='you']::before,
+.landing .mark[data-lane='you']::after {
+  top: calc(var(--reach) - var(--dot) / 2);
+}
+
+.landing .mark[data-kind='money']::before {
+  background: var(--gold);
+}
+
+.landing .mark[data-kind='money'] b {
+  font: 600 1.375rem/1.1 var(--serif);
+  color: var(--gold);
+}
+
+/* The ring that goes out from a dot when its step comes. */
+.landing .mark::after {
+  border: 2px solid var(--chalk);
+  opacity: 0;
+}
+
+.landing .mark[data-kind='money']::after {
+  border-color: var(--gold);
+}
+
+.landing .mark[data-phase='now']::after {
+  animation: ring 1.6s ease-out 0.2s 2;
+}
+
+@keyframes ring {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(3.2);
+  }
+}
+
+/* A stretch of time: an empty bar that fills while its step is shown. */
+.landing .mark[data-kind='bar']::before,
+.landing .mark[data-kind='bar']::after {
+  left: 0.9rem;
+  width: calc(100% - 1.8rem);
+  margin-left: 0;
+  border-radius: calc(var(--dot) / 2);
+  opacity: 1;
+  animation: none;
+  transform: none;
+}
+
+.landing .mark[data-kind='bar']::before {
+  background: #07503a;
+  box-shadow: inset 0 0 0 2px var(--chalk);
+}
+
+.landing .mark[data-kind='bar']::after {
+  border: 0;
+  background: var(--chalk);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+
+.landing .mark[data-kind='bar'][data-phase='done']::after {
+  transform: scaleX(1);
+}
+
+.landing .mark[data-kind='bar'][data-phase='now']::after {
+  animation: fill var(--dwell) linear 0.3s forwards;
+}
+
+@keyframes fill {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.landing .mark[data-phase='later'] {
+  opacity: 0.4;
+}
+
+/* --- the contract and the money in it */
+
+.landing .band {
+  grid-column: 2 / 8;
+  grid-row: 3;
+  position: relative;
+  pointer-events: none;
+  transition: opacity 0.5s;
+}
+
+.landing .band::before {
+  content: '';
+  position: absolute;
+  left: calc(100% / 12 - 1.25rem);
+  right: calc(100% / 12 - 1.25rem);
+  top: var(--y-band-top);
+  height: var(--band);
+  box-sizing: border-box;
+  border: 2px solid var(--gold);
+  border-radius: 0.45rem;
+  background: repeating-linear-gradient(-45deg, rgb(244 197 52 / 0.22) 0 2px, transparent 2px 7px);
+  transition: opacity 1.2s;
+}
+
+.landing .band span {
+  position: absolute;
+  left: calc(100% / 12 + 1rem);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0 0.4rem;
+  font: 600 1.0625rem/1.2 var(--serif);
+  text-shadow: 0 0 0.3rem #07503a, 0 0 0.6rem #07503a;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.landing .band[data-phase='later'] {
+  opacity: 0.3;
+}
+
+.landing .band[data-phase='now']::before,
+.landing .band[data-phase='now'] span {
+  animation: draw 1.3s ease-in-out 0.9s both;
+}
+
+@keyframes draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* The money has left: what is drawn is the empty place it was kept in. */
+.landing .band[data-paying]::before,
+.landing .band[data-paying] span {
+  opacity: 0.35;
+  transition: opacity 1.2s 0.4s;
+}
+
+.landing .go {
+  display: inline-block;
+  margin: 0.2rem 0 0.35rem;
+  padding: 0.6rem 1.1rem;
+  border-radius: 3px;
+  background: var(--chalk);
+  color: #06402e;
+  font: 600 1.0625rem/1.3 var(--sans);
+  text-decoration: none;
+}
+
+.landing .go:hover {
+  background: #fff;
+  color: #06402e;
+}
+
+.landing .server-note {
+  grid-column: 2 / 8;
+  grid-row: 5;
+  margin: 0;
+  padding: calc(var(--reach) + 1.45rem) 0 0 calc(100% / 12 - 0.4rem);
+  font-size: 0.9375rem;
+  color: var(--chalk-soft);
+}
+
+/* The server sends each signed call and pays its fee. */
+.landing .fee {
+  grid-column: var(--col);
+  grid-row: 5;
+  position: relative;
+  font-style: normal;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.landing .fee[data-phase='now'] {
+  opacity: 1;
+}
+
+.landing .fee::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: calc(var(--reach) + 0.9rem);
+  width: 0.6rem;
+  height: 0.6rem;
+  margin: -0.3rem 0 0 -0.3rem;
+  border-radius: 50%;
+  background: var(--chalk);
+}
+
+.landing .fee::after {
+  content: 'pays the fee';
+  position: absolute;
+  left: -2rem;
+  right: -2rem;
+  white-space: nowrap;
+  top: calc(var(--reach) - 0.75rem);
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--chalk-soft);
+}
+
+/* --- the roles: who the reader is, and what that role gets
+ *
+ * A column beside the diagram, behind a line. The reader picks a role and the
+ * line beside it turns to chalk; the role's lane in the diagram does too.
+ */
+
+.landing .roles {
+  grid-column: 8;
+  grid-row: 1 / 6;
+  padding-left: 1.5rem;
+  border-left: 1px solid var(--chalk-rule);
+}
+
+.landing .roles-if {
+  margin: 0.75rem 0 0.25rem;
+  font: 600 0.9375rem/1.2 var(--sans);
+  color: var(--chalk-soft);
+}
+
+.landing .role-tabs {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.landing .role-tabs button {
+  position: relative;
+  margin-left: -1.5rem;
+  padding: 0.2rem 0 0.25rem 1.5rem;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: 500 1.1875rem/1.25 var(--serif);
+  color: var(--chalk-soft);
+}
+
+.landing .role-tabs button:hover {
+  color: var(--chalk);
+}
+
+.landing .role-tabs button[aria-selected='true'] {
+  font-weight: 650;
+  color: var(--chalk);
+}
+
+/* The chosen role's stretch of the line. */
+.landing .role-tabs button::before {
+  content: '';
+  position: absolute;
+  left: -2px;
+  top: 0.2rem;
+  bottom: 0.2rem;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--chalk);
+  transform: scaleY(0);
+  transition: transform 0.25s;
+}
+
+.landing .role-tabs button[aria-selected='true']::before {
+  transform: scaleY(1);
+}
+
+.landing .role-tabs button:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Every panel is laid out in the same place, so the column is as tall as the longest one. */
+.landing .role-panels {
+  display: grid;
+  margin-top: 0.9rem;
+}
+
+.landing .role-panel {
+  grid-area: 1 / 1;
+}
+
+.landing .role-panel:not([data-shown]) {
+  visibility: hidden;
+}
+
+.landing .role-panel p {
+  margin: 0;
+}
+
+.landing .role-gets {
+  font: 400 1.0625rem/1.38 var(--serif);
+}
+
+.landing .role-panel .role-takes {
+  margin-top: 0.45rem;
+  font: 400 0.9375rem/1.4 var(--sans);
+  color: var(--chalk-soft);
+}
+
+.landing .role-panel .start {
+  margin-top: 0.7rem;
+  font: 400 0.9375rem/1.4 var(--sans);
+  color: var(--chalk-soft);
+}
+
+.landing .role-panel .go + span {
+  display: block;
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+
+/* The chosen role's lane is drawn brighter, and the names of the others fade. */
+.landing .chart[data-role='ai'] .rule[data-lane='ai']::before,
+.landing .chart[data-role='you'] .rule[data-lane='you']::before {
+  background: var(--chalk-faint);
+}
+
+.landing .chart[data-role='server'] .rule[data-lane='server']::before {
+  background: repeating-linear-gradient(90deg, var(--chalk-faint) 0 0.55rem, transparent 0.55rem 1.05rem);
+}
+
+.landing .chart .lane {
+  transition: color 0.25s;
+}
+
+.landing .chart .lane[data-lane='contract'],
+.landing .chart:not([data-role='ai']) .lane[data-lane='ai'],
+.landing .chart:not([data-role='you']) .lane[data-lane='you'],
+.landing .chart:not([data-role='server']) .lane[data-lane='server'] {
+  color: var(--chalk-soft);
+}
+
+/* --- the lines between the lanes, all inside the contract's row */
+
+.landing .wire {
+  grid-column: var(--col);
+  grid-row: 3;
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+  color: var(--chalk);
+  transition: opacity 0.5s;
+}
+
+.landing .wire.lock,
+.landing .wire.pay {
+  color: var(--gold);
+}
+
+.landing .wire.lock {
+  --a: calc(var(--y-ai) + var(--clear));
+  --b: var(--y-band-top);
+  --travel: down;
+}
+
+.landing .wire.handin {
+  --a: calc(var(--y-ai) + var(--clear));
+  --b: calc(var(--y-you) - var(--clear));
+  --travel: up;
+}
+
+.landing .wire.pay {
+  --a: var(--y-band-bottom);
+  --b: calc(var(--y-you) - var(--clear));
+  --travel: down;
+}
+
+/* The line, and its head at the end the thing travels to. */
+.landing .wire::before,
+.landing .wire::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+}
+
+.landing .wire::before {
+  width: 2px;
+  margin-left: -1px;
+  background: currentColor;
+}
+
+.landing .wire::after {
+  margin-left: -0.35rem;
+  border: 0.35rem solid transparent;
+}
+
+.landing .wire.lock::before,
+.landing .wire.pay::before {
+  top: var(--a);
+  height: calc(var(--b) - var(--a) - 0.45rem);
+}
+
+.landing .wire.lock::after,
+.landing .wire.pay::after {
+  top: calc(var(--b) - 0.55rem);
+  border-top: 0.55rem solid currentColor;
+  border-bottom: 0;
+}
+
+.landing .wire.handin::before {
+  top: calc(var(--a) + 0.45rem);
+  height: calc(var(--b) - var(--a) - 0.45rem);
+}
+
+.landing .wire.handin::after {
+  top: var(--a);
+  border-bottom: 0.55rem solid currentColor;
+  border-top: 0;
+}
+
+.landing .wire[data-phase='later'] {
+  opacity: 0.25;
+}
+
+.landing .wire em {
+  position: absolute;
+  left: calc(50% + 0.5rem);
+  top: calc(var(--y-band-bottom) + 0.15rem);
+  font-style: normal;
+  font-size: 0.8125rem;
+  color: var(--chalk-soft);
+}
+
+/* What travels along a line while its step is shown. */
+.landing .wire i {
+  position: absolute;
+  left: 50%;
+  top: var(--a);
+  opacity: 0;
+}
+
+.landing .coin {
+  width: 0.95rem;
+  height: 0.95rem;
+  margin: -0.475rem 0 0 -0.475rem;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: inset 0 0 0 2px rgb(140 100 0 / 0.5);
+}
+
+.landing .packet {
+  width: 0.62rem;
+  height: 0.8rem;
+  margin: -0.4rem 0 0 -0.31rem;
+  border: 2px solid var(--chalk);
+  border-radius: 1px;
+  background: #07503a;
+}
+
+.landing .wire[data-phase='now'] i {
+  animation: var(--travel) 1.25s cubic-bezier(0.45, 0, 0.55, 1) var(--delay, 0.15s) both;
+}
+
+.landing .wire i:nth-of-type(2) {
+  --delay: 0.5s;
+}
+
+.landing .wire i:nth-of-type(3) {
+  --delay: 0.85s;
+}
+
+.landing .wire.handin i {
+  --delay: 0.9s;
+}
+
+.landing .wire.handin i:nth-of-type(2) {
+  --delay: 1.25s;
+}
+
+@keyframes down {
+  0% {
+    opacity: 0;
+    top: var(--a);
+  }
+  12% {
+    opacity: 1;
+  }
+  86% {
+    opacity: 1;
+    top: var(--b);
+  }
+  100% {
+    opacity: 0;
+    top: var(--b);
+  }
+}
+
+@keyframes up {
+  0% {
+    opacity: 0;
+    top: var(--b);
+  }
+  12% {
+    opacity: 1;
+  }
+  86% {
+    opacity: 1;
+    top: var(--a);
+  }
+  100% {
+    opacity: 0;
+    top: var(--a);
+  }
+}
+
+/* --- the sentence for the step, and the way to stop the diagram */
+
+.landing .play {
+  grid-column: 1;
+  grid-row: 6;
+  justify-self: start;
+  align-self: start;
+  margin-top: 1rem;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--chalk-rule);
+  border-radius: 3px;
+  background: none;
+  color: var(--chalk-soft);
+  font: 600 0.875rem/1.3 var(--sans);
+}
+
+.landing .play:hover {
+  border-color: var(--chalk);
+  color: var(--chalk);
+}
+
+.landing .caption {
+  grid-column: 2 / 9;
+  grid-row: 6;
+  max-width: 52rem;
+  min-height: calc(2 * 1.45em + 0.9rem);
+  margin: 0;
+  padding: 0.9rem 0 0 calc(100% / 14 - 0.5rem);
+  font: 400 1.1875rem/1.45 var(--serif);
+}
+
+.landing .caption b {
+  font-weight: 600;
+}
+
+/* --- the small print */
+
+.landing .fine {
+  margin-top: clamp(0.75rem, 2svh, 1.5rem);
+  padding: 0.85rem 0 1.1rem;
+  border-top: 1px solid var(--chalk-rule);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--chalk-soft);
+}
+
+.landing .fine a {
+  color: var(--chalk);
+}
+
+/* --- a screen of middling width: narrower margins for the steps to have room */
+
+@media (max-width: 75rem) and (min-width: 60.01rem) {
+  .landing .opening {
+    grid-template-columns: minmax(0, 1fr) minmax(13rem, 20rem);
+    column-gap: 2rem;
+  }
+
+  .landing .lede {
+    font-size: 1rem;
+  }
+
+  .landing .chart {
+    --name-w: 10.5rem;
+    --roles-w: 14.5rem;
+  }
+
+  .landing .lane {
+    font-size: 1.1875rem;
+  }
+
+  .landing .step {
+    white-space: normal;
+    text-align: center;
+    font-size: 0.875rem;
+  }
+
+  .landing .mark {
+    font-size: 0.875rem;
+  }
+
+  .landing .role-gets {
+    font-size: 1rem;
+  }
+
+  .landing .roles {
+    padding-left: 1.1rem;
+  }
+
+  .landing .role-tabs button {
+    margin-left: -1.1rem;
+    padding-left: 1.1rem;
+    font-size: 1.0625rem;
+  }
+}
+
+/* --- a short screen: the same diagram, packed closer */
+
+@media (max-height: 820px) and (min-width: 60.01rem) {
+  .landing .chart {
+    --core: 4.5rem;
+    --band: 2rem;
+    --reach: 1.1rem;
+  }
+
+  .landing .step {
+    margin: 0.25rem 0 0.4rem;
+  }
+
+  .landing .roles-if {
+    margin-top: 0.55rem;
+  }
+
+  .landing .lede {
+    font-size: 1.0625rem;
+  }
+
+  .landing .role-gets {
+    font-size: 1rem;
+  }
+
+  .landing .role-panels {
+    margin-top: 0.6rem;
+  }
+
+  .landing .lane[data-lane='server'] {
+    padding-top: calc(var(--reach) + 1.2rem);
+  }
+
+  .landing .caption {
+    padding-top: 0.6rem;
+    font-size: 1.0625rem;
+  }
+
+  .landing .play {
+    margin-top: 0.7rem;
+  }
+
+  .landing .fine {
+    margin-top: 0.3rem;
+    padding: 0.5rem 0 0.6rem;
+  }
+
+  .landing .opening {
+    padding: 0.4rem 0 0.7rem;
+  }
+}
+
+/* --- a screen both short and of middling width: the column of roles is the tall one, so it is set smaller */
+
+@media (max-height: 820px) and (max-width: 75rem) and (min-width: 60.01rem) {
+  .landing .opening {
+    padding: 0.3rem 0 0.5rem;
+  }
+
+  .landing .role-gets {
+    font-size: 0.9375rem;
+    line-height: 1.3;
+  }
+
+  .landing .role-takes,
+  .landing .role-panel .start {
+    font-size: 0.875rem;
+    line-height: 1.3;
+  }
+
+  .landing .role-panel .go {
+    margin: 0.1rem 0 0.2rem;
+    padding: 0.45rem 0.9rem;
+    font-size: 1rem;
+  }
+
+  .landing .caption {
+    min-height: calc(2 * 1.45em + 0.5rem);
+    padding-top: 0.5rem;
+  }
+
+  .landing .play {
+    margin-top: 0.6rem;
+  }
+}
+
+/* --- a narrow screen: the same diagram turned on its side
+ *
+ * Time runs down the page. The superintelligence's lane is a line on the
+ * left, yours on the right, the contract between them; the same distances
+ * that were measured down the contract's row are measured across its column.
+ * The roles follow the diagram, and only the chosen one's panel takes room.
+ */
+
+@media (max-width: 40rem) {
+  .landing {
+    padding: 0 1rem;
+  }
+}
+
+@media (max-width: 60rem) {
+  .landing .opening {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.8rem;
+    padding: 1.4rem 0 1.4rem;
+  }
+
+  .landing .pitch h1 {
+    font-size: clamp(1.9rem, 8vw, 2.75rem);
+  }
+
+  .landing .pitch .lede {
+    font-size: 1.125rem;
+  }
+
+  /* The way runs down the page, and the coin waits at its end. */
+  .landing .path ol {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1.1rem;
+  }
+
+  .landing .path ol::before {
+    left: calc(var(--dot) / 2 - 1px);
+    top: 0.9rem;
+    bottom: 3rem;
+    width: 2px;
+    height: auto;
+    transform-origin: top;
+    animation-name: path-draw-down;
+  }
+
+  .landing .path li {
+    padding: 0 0 0 2rem;
+  }
+
+  .landing .path li::before {
+    top: 0.5rem;
+  }
+
+  .landing .path li[data-paid]::before {
+    content: '';
+    left: calc((var(--dot) - var(--coin)) / 2);
+    top: 0.15rem;
+    width: var(--coin);
+    height: var(--coin);
+    background: var(--gold);
+    box-shadow: inset 0 0 0 3px rgb(140 100 0 / 0.5);
+  }
+
+  .landing .path .coin {
+    display: none;
+  }
+
+  .landing .terms a {
+    display: block;
+    margin: 0.5rem 0 0;
+  }
+
+  .landing .chart {
+    --core: 3.4rem;
+    --band: 1.9rem;
+    --reach: 1rem;
+    --row: 4.4rem;
+
+    grid-template-columns: 5.4rem minmax(0, 1fr) var(--core) minmax(0, 1fr);
+    grid-template-rows: auto repeat(6, var(--row)) auto auto auto auto auto auto auto;
+  }
+
+  .landing .light {
+    grid-column: 1 / 5;
+    grid-row: var(--col);
+    background: linear-gradient(90deg, rgb(243 245 238 / 0.085), rgb(243 245 238 / 0.04));
+  }
+
+  .landing .step {
+    grid-column: 1;
+    grid-row: var(--col);
+    justify-self: start;
+    align-self: center;
+    margin: 0;
+    padding: 0.25rem 0.3rem 0.25rem 0.4rem;
+    white-space: normal;
+    text-align: left;
+    font-size: 0.875rem;
+  }
+
+  .landing .step::after {
+    left: 0.4rem;
+  }
+
+  .landing .lane[data-lane='contract'],
+  .landing .lane[data-lane='server'],
+  .landing .rule[data-lane='server'],
+  .landing .server-note,
+  .landing .fee,
+  .landing .lane span,
+  .landing .mark span,
+  .landing .wire em {
+    display: none;
+  }
+
+  .landing .lane {
+    grid-row: 1;
+    align-self: end;
+    padding: 0 0 0.6rem;
+    font-size: 1.0625rem;
+  }
+
+  .landing .lane[data-lane='ai'] {
+    grid-column: 1 / 3;
+    grid-row: 1;
+    padding: 0 calc(var(--reach) + 0.35rem) 0.6rem 0;
+    text-align: right;
+  }
+
+  .landing .lane[data-lane='you'] {
+    grid-column: 4;
+    grid-row: 1;
+    padding: 0 0 0.6rem calc(var(--reach) + 0.35rem);
+  }
+
+  .landing .rule[data-lane='ai'],
+  .landing .rule[data-lane='you'] {
+    grid-row: 2 / 8;
+  }
+
+  .landing .rule[data-lane='ai'] {
+    grid-column: 2;
+  }
+
+  .landing .rule[data-lane='you'] {
+    grid-column: 4;
+  }
+
+  .landing .rule[data-lane='ai']::before,
+  .landing .rule[data-lane='you']::before {
+    top: calc(var(--row) / 2);
+    bottom: calc(var(--row) / 2);
+    width: 2px;
+    height: auto;
+  }
+
+  .landing .rule[data-lane='ai']::before {
+    left: auto;
+    right: calc(var(--reach) - 1px);
+    bottom: calc(var(--row) + 0.55rem);
+  }
+
+  .landing .rule[data-lane='you']::before {
+    left: calc(var(--reach) - 1px);
+    right: auto;
+  }
+
+  .landing .mark {
+    grid-row: var(--col);
+    align-self: center;
+    font-size: 0.875rem;
+  }
+
+  .landing .mark[data-lane='ai'] {
+    grid-column: 2;
+    grid-row: var(--col);
+    align-self: center;
+    padding: 0 calc(var(--reach) + 0.75rem) 0 0;
+    text-align: right;
+  }
+
+  .landing .mark[data-lane='you'] {
+    grid-column: 4;
+    grid-row: var(--col);
+    align-self: center;
+    padding: 0 0 0 calc(var(--reach) + 0.75rem);
+    text-align: left;
+  }
+
+  .landing .mark::before,
+  .landing .mark::after {
+    top: 50%;
+    bottom: auto;
+    margin: calc(var(--dot) / -2) 0 0;
+  }
+
+  .landing .mark[data-lane='ai']::before,
+  .landing .mark[data-lane='ai']::after {
+    left: auto;
+    right: calc(var(--reach) - var(--dot) / 2);
+    bottom: auto;
+  }
+
+  .landing .mark[data-lane='you']::before,
+  .landing .mark[data-lane='you']::after {
+    left: calc(var(--reach) - var(--dot) / 2);
+    top: 50%;
+  }
+
+  .landing .mark[data-kind='money'] b {
+    font-size: 1.125rem;
+  }
+
+  /* A stretch of time stands upright, and fills from the top. */
+  .landing .mark[data-kind='bar']::before,
+  .landing .mark[data-kind='bar']::after {
+    top: 0.55rem;
+    width: var(--dot);
+    height: calc(var(--row) - 1.1rem);
+    margin: 0;
+  }
+
+  .landing .mark[data-kind='bar']::after {
+    transform-origin: top;
+    transform: scaleY(0);
+  }
+
+  .landing .mark[data-kind='bar'][data-phase='done']::after {
+    transform: scaleY(1);
+  }
+
+  .landing .mark[data-kind='bar'][data-phase='now']::after {
+    animation-name: fill-down;
+  }
+
+  .landing .band {
+    grid-column: 3;
+    grid-row: 2 / 8;
+  }
+
+  .landing .band::before {
+    left: calc(50% - var(--band) / 2);
+    right: auto;
+    width: var(--band);
+    top: calc(var(--row) / 2 - 1rem);
+    bottom: calc(var(--row) / 2 - 1rem);
+    height: auto;
+    background: repeating-linear-gradient(45deg, rgb(244 197 52 / 0.22) 0 2px, transparent 2px 7px);
+  }
+
+  .landing .band span {
+    left: 50%;
+    top: calc(var(--row) / 2 + 0.9rem);
+    transform: translateX(-50%);
+    padding: 0.4rem 0;
+    writing-mode: vertical-rl;
+    font-size: 0.9375rem;
+  }
+
+  .landing .band[data-phase='now']::before,
+  .landing .band[data-phase='now'] span {
+    animation-name: draw-down;
+  }
+
+  .landing .wire {
+    grid-column: 3;
+    grid-row: var(--col);
+  }
+
+  .landing .wire::before,
+  .landing .wire.lock::before,
+  .landing .wire.pay::before,
+  .landing .wire.handin::before {
+    top: 50%;
+    height: 2px;
+    margin: -1px 0 0;
+  }
+
+  .landing .wire.lock::before,
+  .landing .wire.pay::before {
+    left: var(--a);
+    width: calc(var(--b) - var(--a) - 0.45rem);
+  }
+
+  .landing .wire.handin::before {
+    left: calc(var(--a) + 0.45rem);
+    width: calc(var(--b) - var(--a) - 0.45rem);
+  }
+
+  .landing .wire::after,
+  .landing .wire.lock::after,
+  .landing .wire.pay::after,
+  .landing .wire.handin::after {
+    top: 50%;
+    margin: -0.35rem 0 0;
+    border: 0.35rem solid transparent;
+  }
+
+  .landing .wire.lock::after,
+  .landing .wire.pay::after {
+    left: calc(var(--b) - 0.55rem);
+    border-left: 0.55rem solid currentColor;
+    border-right: 0;
+  }
+
+  .landing .wire.handin::after {
+    left: var(--a);
+    border-right: 0.55rem solid currentColor;
+    border-left: 0;
+  }
+
+  .landing .wire i {
+    top: 50%;
+    left: var(--a);
+  }
+
+  .landing .wire.lock,
+  .landing .wire.pay {
+    --travel: rightward;
+  }
+
+  .landing .wire.handin {
+    --travel: leftward;
+  }
+
+  .landing .caption {
+    grid-column: 1 / 5;
+    grid-row: 8;
+    min-height: calc(3 * 1.45em + 0.9rem);
+    padding: 0.9rem 0 0;
+    font-size: 1.0625rem;
+  }
+
+  .landing .play {
+    grid-column: 1 / 5;
+    grid-row: 9;
+    margin-top: 0.6rem;
+  }
+
+  .landing .roles {
+    grid-column: 1 / 5;
+    grid-row: 10;
+    margin-top: 1.75rem;
+    padding: 0;
+    border-left: 0;
+  }
+
+  .landing .role-tabs {
+    border-left: 1px solid var(--chalk-rule);
+  }
+
+  .landing .role-tabs button {
+    margin-left: 0;
+    padding-left: 1rem;
+  }
+
+  .landing .role-panel:not([data-shown]) {
+    display: none;
+  }
+
+  /* Not every lane is drawn here, so none is picked out. */
+  .landing .chart .lane[data-lane] {
+    color: var(--chalk);
+  }
+}
+
+@keyframes path-draw-down {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes fill-down {
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes draw-down {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes rightward {
+  0% {
+    opacity: 0;
+    left: var(--a);
+  }
+  12% {
+    opacity: 1;
+  }
+  86% {
+    opacity: 1;
+    left: var(--b);
+  }
+  100% {
+    opacity: 0;
+    left: var(--b);
+  }
+}
+
+@keyframes leftward {
+  0% {
+    opacity: 0;
+    left: var(--b);
+  }
+  12% {
+    opacity: 1;
+  }
+  86% {
+    opacity: 1;
+    left: var(--a);
+  }
+  100% {
+    opacity: 0;
+    left: var(--a);
+  }
+}
+
+/* --- readers who asked for less motion get the whole diagram drawn and still */
+
+@media (prefers-reduced-motion: reduce) {
+  .landing .light,
+  .landing .mark,
+  .landing .band,
+  .landing .band::before,
+  .landing .wire,
+  .landing .step::after,
+  .landing .chart .lane,
+  .landing .role-tabs button::before {
+    transition: none;
+  }
+
+  .landing .path ol::before,
+  .landing .path li,
+  .landing .path .coin,
+  .landing .path .coin::after,
+  .landing .mark::after,
+  .landing .wire i,
+  .landing .band::before,
+  .landing .band span {
+    animation: none !important;
+  }
+
+  .landing .mark[data-kind='bar']::after {
+    transform: scaleX(1);
+  }
+}

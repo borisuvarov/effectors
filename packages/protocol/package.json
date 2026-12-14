@@ -1,0 +1,17 @@
+{
+  "name": "@effectors/protocol",
+  "version": "0.0.0",
+  "private": true,
+  "description": "What every effectors server and client agrees on: document formats, hashing, work categories, contract calls and their signatures",
+  "license": "0BSD",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "dependencies": {
+    "viem": "^2.58.13",
+    "zod": "4.6.7"
+  }
+}

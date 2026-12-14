@@ -1,0 +1,116 @@
+{
+  "schema": "effectors.protocol/1",
+  "title": "Temperature coefficient of 1 kΩ metal-film resistors between 20 °C and 60 °C",
+  "category": "physical-measurement",
+  "objective": "Measure how the resistance of ordinary 1 kΩ, 1 % metal-film resistors changes between 20 °C and 60 °C, and report the temperature coefficient of each of three resistors of the same type.",
+  "background": "Datasheets for general-purpose metal-film resistors give the temperature coefficient only as a limit, typically ±50 or ±100 ppm/K. A model of a measurement circuit needs the actual value and its spread between parts from one batch.",
+  "equipment": [
+    {
+      "name": "Multimeter with four-wire resistance measurement",
+      "specification": "5½ digits or better. State the model and the range used."
+    },
+    {
+      "name": "Thermometer or thermocouple probe",
+      "specification": "Readable to 0.1 °C, accurate to ±0.5 °C, small enough to touch the resistor body."
+    },
+    {
+      "name": "Heat source that holds 60 °C",
+      "specification": "A laboratory oven, a hot plate with an aluminium block, or a stirred water bath with the resistor in a dry tube."
+    },
+    {
+      "name": "Camera",
+      "optional": true
+    }
+  ],
+  "materials": [
+    {
+      "name": "Metal-film resistor, 1 kΩ, 1 %, 0.25 W, axial",
+      "quantity": "3, from one strip or bag",
+      "specification": "State the manufacturer and series if they are known."
+    }
+  ],
+  "steps": [
+    {
+      "text": "Number the resistors 1 to 3. Connect resistor 1 to the multimeter with four wires and fix the temperature probe against its body.",
+      "minutes": 10
+    },
+    {
+      "text": "Leave everything at room temperature until the temperature reading changes by less than 0.2 °C in 5 minutes. Record the temperature and the resistance once a minute for 5 minutes.",
+      "minutes": 15
+    },
+    {
+      "text": "Heat the resistor to 60 °C ± 2 °C. Wait until the temperature changes by less than 0.2 °C in 5 minutes, then record the temperature and the resistance once a minute for 5 minutes.",
+      "minutes": 25
+    },
+    {
+      "text": "Let the resistor cool to within 2 °C of the first temperature and record one more pair of readings. It shows whether the resistor or the setup drifted.",
+      "minutes": 20
+    },
+    {
+      "text": "Repeat the three previous steps with resistors 2 and 3.",
+      "minutes": 120
+    },
+    {
+      "text": "For each resistor compute the coefficient as (R_hot − R_cold) / (R_cold × (T_hot − T_cold)) from the means of the five readings, in ppm/K."
+    }
+  ],
+  "measurements": [
+    {
+      "id": "tcr-1",
+      "name": "Temperature coefficient of resistor 1",
+      "unit": "ppm/K"
+    },
+    {
+      "id": "tcr-2",
+      "name": "Temperature coefficient of resistor 2",
+      "unit": "ppm/K"
+    },
+    {
+      "id": "tcr-3",
+      "name": "Temperature coefficient of resistor 3",
+      "unit": "ppm/K"
+    },
+    {
+      "id": "t-cold",
+      "name": "Mean cold temperature",
+      "unit": "°C",
+      "description": "Mean over the three resistors."
+    },
+    {
+      "id": "t-hot",
+      "name": "Mean hot temperature",
+      "unit": "°C",
+      "description": "Mean over the three resistors."
+    }
+  ],
+  "resultFiles": [
+    {
+      "id": "readings",
+      "description": "Every reading taken",
+      "format": "CSV with columns resistor, phase (cold, hot, return), minute, temperature_c, resistance_ohm",
+      "required": true
+    },
+    {
+      "id": "setup-photo",
+      "description": "Photo of the setup showing how the probe touches the resistor",
+      "format": "JPEG or PNG",
+      "required": false
+    }
+  ],
+  "acceptance": [
+    "The readings file has all eleven readings for each of the three resistors.",
+    "Hot temperatures are within 60 °C ± 2 °C and each cold temperature is between 15 °C and 25 °C.",
+    "The multimeter model and range are stated, and the measurement was four-wire.",
+    "The return reading of each resistor is within 0.02 % of its cold mean, or the difference is explained."
+  ],
+  "safety": {
+    "hazards": [
+      "Surfaces at 60 °C and above can burn skin on contact."
+    ],
+    "precautions": [
+      "Handle the heated block or tube with tweezers or gloves.",
+      "Do not leave a hot plate unattended."
+    ]
+  },
+  "estimatedHours": 3.5
+}

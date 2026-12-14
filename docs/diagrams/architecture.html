@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>effectors: where it runs and who holds the keys</title>
+<!--
+  An interactive map of how effectors is deployed: the test deployment of today
+  and the production deployment it is heading for. One file, nothing loaded from
+  elsewhere: open it in a browser. The text version is
+  docs/architecture/ARCHITECTURE.md; when the two disagree, fix both.
+  Fonts: STIX Two Text and Source Sans 3, SIL Open Font License, embedded at the end.
+-->
+<style>
+:root {
+  --paper: #e6eae5;
+  --sheet: #f3f5f1;
+  --ink: #15212a;
+  --ink-2: #47565e;
+  --ink-3: #7b898f;
+  --rule: #c3ccc5;
+  --chain: #2346c4;
+  --chain-wash: #e1e7f3;
+  --brass: #845800;
+  --brass-line: #a87414;
+  --brass-tint: #f0e1ba;
+  --proof: #0a675d;
+  --proof-tint: #c8e3db;
+  --alarm: #b02f19;
+  --serif: 'STIX Two Text', 'Iowan Old Style', Georgia, serif;
+  --sans: 'Source Sans 3', 'Source Sans Pro', -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { background: var(--paper); }
+body { margin: 0; color: var(--ink); font: 17px/1.5 var(--sans); }
+.page { max-width: 1500px; margin: 0 auto; padding: 44px 28px 72px; }
+
+header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px 48px; align-items: end; }
+h1 { font: 600 clamp(2.1rem, 3.6vw, 3.25rem)/1.05 var(--serif); letter-spacing: -0.012em; margin: 0; max-width: 18ch; }
+.lede { grid-column: 1 / -1; max-width: 72ch; margin: 0; color: var(--ink-2); font-size: 1.06rem; }
+
+.modes { display: grid; grid-template-columns: repeat(2, minmax(0, 15rem)); border: 1.5px solid var(--ink); border-radius: 10px; overflow: hidden; }
+.modes button { all: unset; cursor: pointer; padding: 11px 16px 12px; display: block; background: var(--sheet); }
+.modes button + button { border-left: 1.5px solid var(--ink); }
+.modes button[aria-pressed='true'] { background: var(--ink); color: var(--sheet); }
+.modes b { display: block; font: 600 1.18rem/1.2 var(--serif); }
+.modes span { display: block; font-size: .86rem; line-height: 1.3; margin-top: 2px; opacity: .82; }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 34px 0 10px; }
+.toolbar .label { font-weight: 600; color: var(--ink-2); font-size: .95rem; }
+.lenses { display: flex; flex-wrap: wrap; gap: 6px; }
+.lens { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 5px 13px 6px; border-radius: 999px; border: 1.5px solid var(--rule); font-weight: 600; font-size: .95rem; color: var(--ink-2); }
+.lens .sw { width: 16px; height: 0; border-top: 2.5px solid currentColor; }
+.lens[data-lens='keys'] .sw { border-top-style: dashed; }
+.lens:hover { border-color: var(--ink-3); }
+.lens[aria-pressed='true'] { border-color: var(--ink); background: var(--sheet); color: var(--ink); }
+.lens[data-lens='traffic'] { --c: var(--ink-2); }
+.lens[data-lens='keys'] { --c: var(--brass); }
+.lens[data-lens='files'] { --c: var(--proof); }
+.lens[data-lens='money'] { --c: var(--chain); }
+.lens[data-lens='walk'] { --c: var(--ink); }
+.lens .sw { color: var(--c); }
+button:focus-visible, .node:focus-visible { outline: 2.5px solid var(--chain); outline-offset: 3px; }
+
+.walk { display: none; grid-template-columns: auto minmax(0, 1fr); gap: 6px 18px; align-items: start; margin: 0 0 12px; padding: 12px 16px; border-left: 3px solid var(--ink); background: var(--sheet); border-radius: 0 10px 10px 0; }
+.walk.on { display: grid; }
+.steps { display: flex; gap: 4px; flex-wrap: wrap; }
+.steps button { all: unset; cursor: pointer; padding: 3px 10px 4px; border-radius: 6px; font-size: .92rem; color: var(--ink-2); }
+.steps button b { font-variant-numeric: tabular-nums; margin-right: 5px; }
+.steps button[aria-pressed='true'] { background: var(--ink); color: var(--sheet); }
+.walk p { margin: 0; grid-column: 1 / -1; max-width: 90ch; }
+.walk .nav { display: flex; gap: 6px; }
+.walk .nav button { all: unset; cursor: pointer; padding: 2px 10px 3px; border: 1.5px solid var(--rule); border-radius: 6px; font-weight: 600; }
+
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+figure { margin: 0; min-width: 0; }
+.map-scroll { overflow-x: auto; }
+svg#map { display: block; width: 100%; height: auto; min-width: 900px; }
+figcaption { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 32px; margin-top: 10px; color: var(--ink-2); font-size: .98rem; }
+figcaption p { margin: 0; max-width: 78ch; }
+.legend { display: flex; flex-direction: column; gap: 3px; font-size: .86rem; white-space: nowrap; }
+.legend svg { vertical-align: -2px; margin-right: 6px; }
+
+aside#detail { position: sticky; top: 18px; border-left: 3px solid var(--ink); padding: 4px 0 6px 20px; }
+aside#detail h2 { font: 600 1.45rem/1.15 var(--serif); margin: 0 0 4px; }
+aside#detail .where { font: .84rem/1.35 var(--mono); color: var(--ink-2); margin: 0 0 10px; word-break: break-all; }
+aside#detail .status { display: inline-flex; align-items: center; gap: 7px; font-size: .88rem; color: var(--ink-2); margin-bottom: 12px; }
+aside#detail .risk { color: var(--alarm); font-weight: 600; font-size: .95rem; margin: 0 0 12px; }
+aside#detail dl { margin: 0; }
+aside#detail dt { font-weight: 700; font-size: .9rem; margin-top: 12px; }
+aside#detail dd { margin: 2px 0 0; font-size: .95rem; line-height: 1.45; }
+aside#detail .hint { color: var(--ink-2); margin: 0; }
+aside#detail .hint + .hint { margin-top: 10px; }
+aside#detail code, td code, figcaption code { font: .86em var(--mono); }
+
+section.ledger { margin-top: 56px; }
+section.ledger h2 { font: 600 1.7rem/1.2 var(--serif); margin: 0 0 6px; }
+section.ledger > p { margin: 0 0 18px; color: var(--ink-2); max-width: 80ch; }
+.table-scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 900px; font-size: .95rem; line-height: 1.42; }
+th { text-align: left; font-weight: 700; font-size: .88rem; color: var(--ink-2); padding: 0 14px 8px 0; border-bottom: 1.5px solid var(--ink); }
+td { vertical-align: top; padding: 10px 14px 12px 0; border-bottom: 1px solid var(--rule); }
+td:first-child { font-weight: 600; min-width: 11rem; }
+td.planned { color: var(--ink-2); }
+tr.danger td:first-child { color: var(--alarm); }
+.powers { margin: 22px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 14px 28px; }
+.powers li { border-top: 1.5px solid var(--rule); padding-top: 8px; font-size: .95rem; }
+.powers b { display: block; }
+footer { margin-top: 56px; color: var(--ink-2); font-size: .9rem; border-top: 1px solid var(--rule); padding-top: 14px; }
+
+/* the map */
+.zone rect { stroke-width: 1.2; }
+.zone.z-chain rect { fill: var(--chain-wash); stroke: var(--chain); }
+.zone.z-machine rect { fill: #edf0eb; stroke: var(--ink-2); }
+.zone.z-external rect { fill: none; stroke: var(--ink-3); stroke-dasharray: 2 4; }
+.zone text { paint-order: stroke; stroke: var(--paper); stroke-width: 5px; stroke-linejoin: round; }
+.zone.z-chain text { stroke: var(--chain-wash); }
+.zone.z-machine text { stroke: #edf0eb; }
+.z-title { font: 600 17px var(--serif); fill: var(--ink); }
+.z-chain .z-title { fill: var(--chain); }
+.z-note { font: 400 12.5px var(--sans); fill: var(--ink-2); }
+.zone { transition: opacity .45s; }
+.zone.absent { opacity: 0; visibility: hidden; transition: opacity .45s, visibility 0s .45s; }
+
+.node { cursor: pointer; transition: opacity .45s; outline: none; }
+.node.absent { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .45s, visibility 0s .45s; }
+.node.dim { opacity: .2; }
+.node .body { stroke-width: 1.5; }
+.node .ring { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 3 3; opacity: 0; }
+.node.sel .ring { opacity: 1; }
+.node:hover .body { stroke-width: 2.4; }
+.node .face { opacity: 0; transition: opacity .45s; }
+.node .face.on { opacity: 1; }
+.k-contract .body { fill: #f8f9fd; stroke: var(--chain); }
+.k-gateway .body { fill: #f8f9fd; stroke: var(--chain); stroke-width: 2; }
+.k-key .body { fill: var(--brass-tint); stroke: var(--brass-line); }
+.k-store .body { fill: var(--proof-tint); stroke: var(--proof); }
+.k-process .body { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.8; }
+.k-client .body { fill: var(--sheet); stroke: var(--ink-2); }
+.k-external .body { fill: var(--paper); stroke: var(--ink-3); stroke-dasharray: 2 3; }
+.k-dim .body { fill: none; stroke: var(--ink-3); stroke-dasharray: 4 4; }
+.k-dim text { fill: var(--ink-3) !important; }
+.st-planned .body { stroke-dasharray: 6 4; }
+.n-title { font: 600 14px var(--sans); fill: var(--ink); }
+.k-contract .n-title, .k-gateway .n-title { fill: var(--chain); }
+.k-key .n-title { fill: var(--brass); }
+.k-store .n-title { fill: var(--proof); }
+.n-sub { font: 400 12.5px var(--sans); fill: var(--ink-2); }
+.n-sub.mono, .n-line.mono { font: 11px var(--mono); }
+.n-foot { font: 400 11.5px var(--sans); fill: var(--ink-3); }
+.n-line { font: 400 11.5px var(--sans); fill: var(--ink-2); }
+.chip rect { fill: #e9ece7; stroke: none; }
+.chip .c-name { font: 600 12.5px var(--sans); fill: var(--ink); }
+.chip .c-desc { font: 400 11.5px var(--sans); fill: var(--ink-2); }
+.icon-key { fill: none; stroke: var(--brass-line); stroke-width: 1.6; }
+.icon-store { fill: none; stroke: var(--proof); stroke-width: 1.5; }
+.mark-live { fill: var(--ink); }
+.mark-ready { fill: none; stroke: var(--ink); stroke-width: 1.4; }
+.mark-planned { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-dasharray: 2 2; }
+.mark-risk { fill: var(--alarm); }
+
+.edge { opacity: 0; transition: opacity .4s; pointer-events: none; }
+.edge.on { opacity: 1; }
+.edge path { fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.edge text { font: 600 11.5px var(--sans); paint-order: stroke; stroke: var(--paper); stroke-width: 4.5px; stroke-linejoin: round; }
+.edge.c-traffic path { stroke: var(--ink-2); }
+.edge.c-traffic text { fill: var(--ink-2); }
+.edge.c-keys path { stroke: var(--brass-line); stroke-dasharray: 7 5; stroke-width: 1.8; }
+.edge.c-keys text { fill: var(--brass); }
+.edge.c-files path { stroke: var(--proof); stroke-width: 2; }
+.edge.c-files text { fill: var(--proof); }
+.edge.c-money path { stroke: var(--chain); stroke-width: 2; }
+.edge.c-money text { fill: var(--chain); }
+.edge.c-walk path { stroke: var(--ink); stroke-width: 2; }
+.edge.c-walk text { fill: var(--ink); }
+.edge.hot path { stroke-width: 2.8; }
+#dot { fill: var(--chain); stroke: var(--sheet); stroke-width: 2.5; opacity: 0; transition: opacity .3s; }
+#dot.on { opacity: 1; }
+
+@media (max-width: 1100px) {
+  header { grid-template-columns: 1fr; }
+  .stage { grid-template-columns: 1fr; }
+  aside#detail { position: static; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, .node, .edge, .zone, .face { transition: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>Where effectors runs, and who holds the keys</h1>
+    <div class="modes" role="group" aria-label="Deployment">
+      <button type="button" data-mode="test" aria-pressed="false"><b>Test, until 14 December</b><span>The same server and a Mac on the Base Sepolia test network</span></button>
+      <button type="button" data-mode="prod" aria-pressed="true"><b>Base, today and planned</b><span>effectors.science on Base since 14 December; more servers planned</span></button>
+    </div>
+    <p class="lede" id="lede"></p>
+  </header>
+
+  <div class="toolbar">
+    <span class="label" id="lens-label">Show</span>
+    <div class="lenses" role="group" aria-labelledby="lens-label">
+      <button type="button" class="lens" data-lens="traffic" aria-pressed="true"><span class="sw"></span>Who talks to whom</button>
+      <button type="button" class="lens" data-lens="keys" aria-pressed="false"><span class="sw"></span>Keys and control</button>
+      <button type="button" class="lens" data-lens="files" aria-pressed="false"><span class="sw"></span>Proof files</button>
+      <button type="button" class="lens" data-lens="money" aria-pressed="false"><span class="sw"></span>Money</button>
+      <button type="button" class="lens" data-lens="walk" aria-pressed="false"><span class="sw"></span>Walk through a task</button>
+    </div>
+  </div>
+
+  <div class="walk" id="walk" aria-live="polite">
+    <div class="steps" id="steps" role="group" aria-label="Steps of a task"></div>
+    <div class="nav"><button type="button" id="prev" aria-label="Previous step">Back</button><button type="button" id="next" aria-label="Next step">Next</button></div>
+    <p id="step-text"></p>
+  </div>
+
+  <div class="stage">
+    <figure>
+      <div class="map-scroll">
+        <svg id="map" viewBox="0 0 1200 880" role="img" aria-labelledby="caption">
+          <defs id="defs"></defs>
+          <g id="zones"></g>
+          <g id="edges"></g>
+          <g id="zone-text"></g>
+          <g id="nodes"></g>
+          <g id="labels"></g>
+          <circle id="dot" r="5.5" cx="-20" cy="-20"></circle>
+        </svg>
+      </div>
+      <figcaption>
+        <p id="caption"></p>
+        <div class="legend" aria-hidden="true">
+          <span><svg width="12" height="12"><circle cx="6" cy="6" r="4" class="mark-live"/></svg>running now</span>
+          <span><svg width="12" height="12"><circle cx="6" cy="6" r="4" class="mark-ready"/></svg>in the code, not yet run this way</span>
+          <span><svg width="12" height="12"><circle cx="6" cy="6" r="4" class="mark-planned"/></svg>planned, not built</span>
+          <span><svg width="12" height="12"><path d="M6 1 L11.5 11 L0.5 11 Z" class="mark-risk"/></svg>single point of failure</span>
+        </div>
+      </figcaption>
+    </figure>
+    <aside id="detail" aria-live="polite"></aside>
+  </div>
+
+  <section class="ledger">
+    <h2>Keys that control the system</h2>
+    <p id="keys-intro"></p>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Key</th><th>Kept</th><th>What it can do</th><th>If it is stolen</th><th>If it is lost</th></tr></thead>
+        <tbody id="keys-table"></tbody>
+      </table>
+    </div>
+    <ul class="powers" id="powers"></ul>
+  </section>
+
+  <section class="ledger">
+    <h2>Where proof lives</h2>
+    <p id="proof-intro"></p>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Document or file</th><th>On chain</th><th>Bytes kept at</th><th>Who can read it</th><th>Copies</th></tr></thead>
+        <tbody id="proof-table"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    Drawn from the code as of 14 December 2026. The same in text: <code>docs/architecture/ARCHITECTURE.md</code>.
+  </footer>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+// ---------------------------------------------------------------- content --
+
+const LEDE = {
+  test: 'From 13 to 14 December 2026 the server ran on a machine rented from Hetzner, at effectors.science, for a market on the Base Sepolia test network that paid in Circle’s test USDC; the customer’s command line, the upgrade key and a script that stood in for an executor were on the project owner’s Mac. Tasks went through every step. On 14 December the machine switched to Base; the test market stays on chain with no server, and its data are in backups.',
+  prod: 'Since 14 December 2026 the contracts live on Base and pay real USDC, and the first server, operator A’s here, is effectors.science on a machine rented from Hetzner, run by the project owner, who keeps the upgrade key on their Mac. No task has been posted on Base yet. Other operators run independent servers on their own machines; executors and research agents come from anywhere. A filled dot marks a part that runs today, an open one a part that is in the code but not yet run this way, and a dashed outline a part that is planned and not built.',
+};
+
+const CAPTION = {
+  traffic: {
+    test: 'Who talks to whom. Every program reaches the chain through the public RPC endpoint. Customers and executors send their signed calls to the server, which sends them on and pays the gas; the customer also reads the chain itself.',
+    prod: 'Who talks to whom. Each server and each agent reaches the chain through an endpoint of its own choice. People and agents use any server; servers talk to each other only to fetch documents and files by hash.',
+  },
+  keys: {
+    test: 'Every brass box is a private key, and a dashed line runs from it to what it can change. One file, the upgrade key, encrypted with its owner’s password, can replace the code of both contracts and with it move every locked USDC.',
+    prod: 'Every brass box is a private key, and a dashed line runs from it to what it can change. The upgrade key stays with the project owner, kept off every server, and can still replace the code of both contracts at once. Server keys pay gas and speak for their server, but cannot touch the escrow’s money.',
+  },
+  files: {
+    test: 'The chain keeps only SHA-256 hashes. The bytes of protocols, results and their files sat on the server’s data volume on the Hetzner machine; since the switch to Base they are in a backup on the Mac and in an archive volume on the machine.',
+    prod: 'The chain keeps only SHA-256 hashes. Every server that lists a task keeps its own copy of the task’s documents and files, fetched from the others by hash. A result stays sealed on the server that took it until no more results can come.',
+  },
+  money: {
+    test: 'USDC moves only by its owner’s signature: the customer locks it, the executor collects it to any address, the customer takes back the rest. The server pays the gas in ETH, which came from a proof-of-work faucet over the bridge.',
+    prod: 'USDC moves only by its owner’s signature: the customer locks it, the executor collects it to any address, the customer takes back the rest. Each server pays its own users’ gas in ETH.',
+  },
+};
+
+const STATUS_TEXT = { live: 'Running now', ready: 'In the code, not yet run this way', planned: 'Planned, not built' };
+
+// Geometry is in the units of the map's viewBox (1200 × 880).
+const ZONES = [
+  { id: 'chain-test', mode: 'test', kind: 'chain', x: 20, y: 20, w: 880, h: 258, title: 'Base Sepolia', note: 'public test network, chain 84532' },
+  { id: 'fund', mode: 'test', kind: 'external', x: 920, y: 20, w: 260, h: 258, title: 'Test money', note: 'fetched once, by hand' },
+  { id: 'host', mode: 'test', kind: 'machine', x: 20, y: 318, w: 664, h: 542, title: 'A machine rented from Hetzner', note: 'effectors.science, 13 to 14 December 2026' },
+  { id: 'mac', mode: 'test', kind: 'machine', x: 704, y: 318, w: 476, h: 542, title: 'The owner’s Mac', note: 'keys and test clients' },
+  { id: 'chain-prod', mode: 'prod', kind: 'chain', x: 20, y: 20, w: 880, h: 258, title: 'Base', note: 'public network, chain 8453' },
+  { id: 'keeper', mode: 'prod', kind: 'machine', x: 920, y: 20, w: 260, h: 258, title: 'The project owner', note: 'off every server' },
+  { id: 'opA', mode: 'prod', kind: 'machine', x: 20, y: 318, w: 560, h: 300, title: 'Operator A’s server', note: 'today effectors.science, on a Hetzner machine' },
+  { id: 'opB', mode: 'prod', kind: 'machine', x: 600, y: 318, w: 300, h: 300, title: 'Operator B’s server', note: 'and C, D…: each joins the same way' },
+  { id: 'agentm', mode: 'prod', kind: 'machine', x: 920, y: 318, w: 260, h: 542, title: 'A research agent’s machine', note: 'anywhere' },
+  { id: 'exec', mode: 'prod', kind: 'machine', x: 20, y: 660, w: 880, h: 200, title: 'An executor’s computer', note: 'anywhere; no wallet, no ETH' },
+];
+
+const CHAIN = {
+  registry: { x: 44, y: 96, w: 196, h: 88 },
+  escrow: { x: 260, y: 96, w: 230, h: 88 },
+  usdc: { x: 510, y: 96, w: 170, h: 88 },
+  seq: { x: 700, y: 96, w: 180, h: 88 },
+  rpc: { x: 510, y: 252, w: 350, h: 52 },
+};
+
+const SITE_RISK = 'The page that holds an executor’s key is served by this server. An operator who changes the site’s code could take visitors’ keys.';
+
+const NODES = [
+  {
+    id: 'registry', kind: 'contract', roles: ['keys', 'files'],
+    test: { ...CHAIN.registry, title: 'Registry', sub: '0x9dd4…163c', mono: true, foot: 'servers and flags', status: 'live',
+      where: '0x9dd41ca729929e28607cb4ddbedfab680bc8163c',
+      detail: [
+        ['What it is', 'The list of the market’s servers (wallet address and URL) and the flags they raise on tasks. It also names its escrow and the block to read events from, so this one address identifies the whole market.'],
+        ['Where', 'Base Sepolia, behind an ERC-1967 proxy. The code behind it is effectors-registry/1.'],
+        ['What it holds', 'No server now: https://effectors.science, announced on 13 December 2026, withdrew on 14 December, when its machine switched to Base. No flags.'],
+        ['Who controls it', 'Anyone may announce a server or flag a task; each server decides whose flags count. Only the owner, today the upgrade key, can replace the code.'],
+      ] },
+    prod: { ...CHAIN.registry, title: 'Registry', sub: '0x2527…b42a', mono: true, foot: 'servers and flags', status: 'live',
+      where: '0x2527e077fb4777ad791429a48921752da653b42a',
+      detail: [
+        ['What it is', 'The list of the market’s servers and the flags they raise on tasks; it names its escrow, so this one address identifies the market. Agents keep it in their own settings.'],
+        ['Where', 'Base, behind an ERC-1967 proxy, since 14 December 2026. The code behind it is effectors-registry/1, at 0x852d55db68638ec866672b984df2d5222f62af9b; its source and the proxy’s are published on Sourcify, each an exact match.'],
+        ['What it holds', 'Each operator’s server with its HTTPS address, and their flags; today one server, https://effectors.science, and no flags. Every entry is treated as hostile until an operator chooses to trust it.'],
+        ['Who controls it', 'Anyone may announce or flag; a server acts only on flags of servers its operator trusts. The owner, the upgrade key, can replace the code.'],
+      ] },
+  },
+  {
+    id: 'escrow', kind: 'contract', roles: ['keys', 'files', 'money'],
+    test: { ...CHAIN.escrow, title: 'Escrow', sub: '0x0dfc…0849', mono: true, foot: 'locked now: 0 USDC', status: 'live',
+      where: '0x0dfc808b854b362c65a76108973f1bc6035e0849',
+      detail: [
+        ['What it is', 'Tasks and the money for them: posting with the reward locked, places, results, rejections, early close, payouts, refunds. It stores hashes of documents, never the documents.'],
+        ['Where', 'Base Sepolia, behind an ERC-1967 proxy. The code behind it is effectors-escrow/3 since 14 December 2026, upgraded from effectors-escrow/2 and before that from effectors-escrow/1.'],
+        ['What it holds', 'One finished task: 2 USDC were locked, 1 was paid to the address the executor named, 1 went back to the customer. Nothing is locked now.'],
+        ['Who controls it', 'Each action is signed by the key it belongs to, the customer’s or the executor’s, and anyone may send it and pay the gas. The owner can replace the code, and new code could move every locked USDC.'],
+      ] },
+    prod: { ...CHAIN.escrow, title: 'Escrow', sub: '0xc3c1…ec3e', mono: true, foot: 'every locked reward', status: 'live',
+      where: '0xc3c1c0a9c1be9fb15422b0a0e99ffc8e04d9ec3e',
+      detail: [
+        ['What it is', 'Tasks and the money for them. It stores hashes of documents, never the documents.'],
+        ['Where', 'Base, behind an ERC-1967 proxy, since 14 December 2026, events from block 70395618. The code behind it is effectors-escrow/5, the same as the build’s, at 0xa1749e07f96d82d2cc69e9b5e112a501f48e2ff0; its source and the proxy’s are published on Sourcify, each an exact match.'],
+        ['What it holds', 'Every reward locked on the market, in real USDC. No task has been posted yet.'],
+        ['Who controls it', 'Customers and executors, each by their own signature. The owner, the upgrade key, can replace the code; there is no delay before an upgrade.'],
+      ] },
+  },
+  {
+    id: 'usdc', kind: 'contract', roles: ['keys', 'money'],
+    test: { ...CHAIN.usdc, title: 'USDC', sub: '0x036C…CF7e', mono: true, foot: 'Circle’s test token', status: 'live',
+      where: '0x036CbD53842c5426634e7929541eC2318f3dCF7e',
+      detail: [
+        ['What it is', 'The token rewards are paid in, six decimals. The escrow takes a reward with receiveWithAuthorization (EIP-3009): the nonce is the task id, so one signature of the customer both moves the money and fixes the task.'],
+        ['Who controls it', 'Circle, which can freeze any address, the escrow’s included.'],
+      ] },
+    prod: { ...CHAIN.usdc, title: 'USDC', sub: '0x8335…2913', mono: true, foot: 'issued by Circle', status: 'live',
+      where: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+      detail: [
+        ['What it is', 'The token rewards are paid in, six decimals, taken by an EIP-3009 signature of the customer.'],
+        ['Who controls it', 'Circle, which can freeze any address. A frozen escrow would hold every reward of the market at once; the market accepts that risk for a stable price.'],
+      ] },
+  },
+  {
+    id: 'seq', kind: 'external', roles: [],
+    test: { ...CHAIN.seq, title: 'Sequencer', sub: 'run by Coinbase', foot: 'a block every 2 seconds', status: 'live',
+      detail: [
+        ['What it is', 'Orders transactions into blocks.'],
+        ['Who controls it', 'Coinbase. It can delay or refuse a transaction. A refused one can be forced in through Ethereum, but the server does not do that.'],
+      ] },
+    prod: { ...CHAIN.seq, title: 'Sequencer', sub: 'run by Coinbase', foot: 'a block every 2 seconds', status: 'live',
+      detail: [
+        ['What it is', 'Orders transactions into blocks.'],
+        ['Who controls it', 'Coinbase. It can delay or refuse a transaction; forcing one in through Ethereum is possible, but the server does not do it.'],
+      ] },
+  },
+  {
+    id: 'rpc', kind: 'gateway', roles: ['money'],
+    test: { ...CHAIN.rpc, title: 'Public RPC endpoint', sub: 'https://sepolia.base.org', mono: true, status: 'live',
+      detail: [
+        ['What it is', 'The way into the chain for every program here: the server on the Hetzner machine reads events and sends transactions through it, and the customer on the Mac reads the chain through it.'],
+        ['Limits', 'Free and without sign-up, but rate-limited, and it gives event logs for at most 200 blocks per request; the readers narrow their requests to fit.'],
+        ['Who controls it', 'Coinbase. A program believes what its endpoint says about the state of the chain.'],
+      ] },
+    prod: { ...CHAIN.rpc, title: 'RPC endpoints', sub: 'a provider’s, or the operator’s own node', status: 'live',
+      detail: [
+        ['What it is', 'Each server and each agent chooses its own endpoint with EFFECTORS_RPC_URL. A busy server needs a provider’s endpoint or its own node; the public one limits the request rate, and on 14 December 2026 refused every request for logs tried.'],
+        ['History', 'A server reading the whole market, from its first block, needs an endpoint that keeps all that history: a new server, a key added to the trusted ones, a deep reorganization. A restarted server needs only the blocks since its last copy of the market. effectors.science uses PublicNode’s free endpoint, which keeps some 300 days; Chainstack’s free plan keeps about 100 blocks, too few.'],
+        ['Who controls it', 'Whoever runs it. An endpoint can mislead only the program that uses it, and documents are still checked against their hashes.'],
+      ] },
+  },
+  // Test money
+  {
+    id: 'powfaucet', kind: 'external', roles: ['money'],
+    test: { x: 936, y: 92, w: 228, h: 48, title: 'Proof-of-work faucet', sub: 'Sepolia ETH, mined in a browser', status: 'live', where: 'sepolia-faucet.pk910.de',
+      detail: [
+        ['What it is', 'Hands out Sepolia ETH for work a browser does. No account.'],
+        ['What came of it', 'The project owner mined Sepolia ETH here; 1.3 ETH of it went over the bridge.'],
+      ] },
+  },
+  {
+    id: 'bridge', kind: 'external', roles: ['money'],
+    test: { x: 936, y: 152, w: 228, h: 48, title: 'Base bridge', sub: '1.3 ETH to the server wallet', status: 'live',
+      detail: [
+        ['What it is', 'The standard bridge contract on Sepolia (0xfd0Bf71F60660E2f608ed56e1659C450eB113120). ETH deposited there appears at the same address on Base Sepolia within minutes.'],
+        ['What came of it', '1.3 ETH went to the server wallet; about 0.52 ETH is left on Sepolia.'],
+      ] },
+  },
+  {
+    id: 'circlefaucet', kind: 'external', roles: ['money'],
+    test: { x: 936, y: 212, w: 228, h: 48, title: 'Circle faucet', sub: 'test USDC to the server wallet', status: 'live', where: 'faucet.circle.com',
+      detail: [
+        ['What it is', 'Hands out test USDC on Base Sepolia.'],
+        ['What came of it', 'The server wallet received test USDC and passed 10 USDC on to the customer wallet.'],
+      ] },
+  },
+  // The contract owner: the upgrade key, a file
+  {
+    id: 'owner', kind: 'key', roles: ['keys'],
+    test: { x: 800, y: 730, w: 360, h: 48, title: 'Upgrade key', sub: '.effectors/market/upgrade-key.json', mono: true, status: 'live',
+      risk: 'One file, opened with a password, can replace both contracts and move every locked USDC.',
+      where: '.effectors/market/upgrade-key.json',
+      detail: [
+        ['What it is', 'The owner of both contracts, address 0xcf04d5f2cc6e4811134c8f6fd5e61a72c88f46d0. It can put new code behind both proxies at once: change the rules, or send the escrow’s money anywhere. There is no delay before an upgrade.'],
+        ['Where', 'A file on this Mac in the Ethereum keystore format, encrypted with its owner’s password and readable only by its user, next to the deployment record market-base-sepolia.json. npm run market -- deploy made it as a plain file, before keys were encrypted; npm run market -- encrypt-key encrypted it on 13 December 2026 and the plain file was deleted. npm run market -- upgrade asks for its password.'],
+        ['If it is stolen', 'Everything locked in the escrow can be taken and the rules changed.'],
+        ['If it is lost', 'Nobody can change the code again. The market keeps working by today’s rules.'],
+        ['Do now', 'Keep a copy of the encrypted file off this machine, and the password written down apart from it.'],
+      ] },
+    prod: { x: 936, y: 92, w: 228, h: 70, title: 'Upgrade key', sub: 'encrypted, on the owner’s Mac', foot: 'owns both contracts', status: 'live',
+      where: '.effectors/market-base/upgrade-key.json',
+      risk: 'One key can replace both contracts and move every locked USDC.',
+      detail: [
+        ['What it is', 'The owner of both contracts, address 0xb9658a8796d92c6b4753e74ed64bd9f3478664bb, a key made for the Base market alone: it can put new code behind both proxies at once and change the rules or send the escrow’s money anywhere. npm run market -- upgrade uses it. There is no delay before an upgrade.'],
+        ['Where', 'upgrade-key.json, encrypted with a password in the Ethereum keystore format, on the project owner’s computer and off every server; a copy of the file elsewhere, the password apart from it.'],
+        ['If it is stolen', 'The file alone is useless without the password. With both, everything locked in the escrow can be taken and the rules changed.'],
+        ['If it is lost', 'Nobody can change the code again. The market keeps working by the rules it has.'],
+        ['Later', 'Handing the contracts to a Safe of operators, so that M of N must sign an upgrade, is on the roadmap. Not now: there is no reason yet to give control of the contracts to other people.'],
+      ] },
+  },
+  // The server
+  {
+    id: 'serverKey', kind: 'key', roles: ['keys', 'money'],
+    test: { x: 44, y: 380, w: 236, h: 70, title: 'Server wallet key', sub: 'server.env', mono: true, foot: 'wallet 0x7B3A…1BF3', status: 'live',
+      where: 'server.env → EFFECTORS_WALLET_KEY',
+      detail: [
+        ['What it is', 'The server’s wallet, 0x7B3A8D6C1928F363872af0a14136a2030F431BF3. It pays the gas for every call the server sends, and its address is the server’s key in the registry. It also paid for deploying the market.'],
+        ['Where', 'On the Mac in .effectors/effectors.science.env, which git ignores and only its user can read, kept apart from server.env so that nothing on the Mac starts a server with it; on the Hetzner machine in server.env, which npm run deploy wrote readable by root only, until the switch to Base on 14 December 2026.'],
+        ['What it holds', 'About 1.3 ETH and 11 test USDC.'],
+        ['If it is stolen', 'The thief spends its ETH and USDC and can announce, withdraw or flag in this server’s name. The escrow’s money is out of reach: the server sends only calls others signed, never one of its own key.'],
+        ['If it is lost', 'A new wallet, funded and announced, replaces it; operators who trust the old key must be told.'],
+      ] },
+    prod: { x: 44, y: 380, w: 170, h: 60, title: 'Server wallet key', sub: 'server.env', mono: true, status: 'live',
+      where: 'server.env → EFFECTORS_WALLET_KEY',
+      detail: [
+        ['What it is', 'Pays the gas for the server’s users and is the server’s key in the registry: the server announces its URL and raises flags with it.'],
+        ['Where', 'In server.env on the operator’s machine, handed to the container. A hot key: keep only enough ETH for a while of fees.'],
+        ['If it is stolen', 'Its ETH, the relay wallets’ included, and the server’s name in the registry. Not the escrow’s money: the server never sends a call of any of its own keys.'],
+        ['If it is lost', 'A new wallet, funded and announced, replaces it.'],
+        ['One server', 'A server will not start while another with its wallet answers at the address the registry gives for it, or at the one it is about to announce: two would send calls with the same nonces.'],
+        ['Today', 'effectors.science: wallet 0xf4f3991cdfa59252ef39561084f2f2c2c7df39e3, about 0.0066 ETH, with relay wallet 0x9bfe73f04423d68c39ee1e422c85c5c918cb7822; the key is in .effectors/base.env on the Mac and in server.env on the Hetzner machine.'],
+        ['Several wallets', 'One wallet sends about one call per block. EFFECTORS_RELAY_WALLETS=N sends users’ calls from N wallets at once: this one and relay wallets made from its key, which it tops up with a little ETH. The server’s own calls to the registry still go from this one. One key holds them all; npm run wallet -- collect takes their ETH back.'],
+      ] },
+  },
+  {
+    id: 'opToken', kind: 'key', roles: ['keys'],
+    prod: { x: 44, y: 452, w: 170, h: 60, title: 'Operator token', sub: 'server.env', mono: true, status: 'live',
+      where: 'server.env → EFFECTORS_OPERATOR_TOKEN',
+      detail: [
+        ['What it is', 'Opens the operator endpoints: the review queue, approving a held task, taking one down and flagging it in the registry in the server’s name. Empty turns them off.'],
+        ['If it is stolen', 'Tasks on this server can be hidden or approved, and flags raised in its name.'],
+        ['If it is lost', 'Set a new one and restart.'],
+      ] },
+  },
+  {
+    id: 'server', kind: 'process', roles: ['files', 'keys'],
+    test: { x: 300, y: 380, w: 360, h: 300, title: 'effectors server', sub: 'Docker, behind Caddy', mono: false, status: 'live',
+      chipCols: 1,
+      chips: [
+        ['Site and API', 'what executors and agents talk to'],
+        ['Index', 'the market, rebuilt from contract events'],
+        ['Relay', 'sends signed calls and pays their gas'],
+        ['Files', 'documents and files, given out by hash'],
+        ['Checking', 'screen: a word list picks tasks to hold'],
+      ],
+      where: 'npm run deploy, on the Hetzner machine',
+      detail: [
+        ['What it is', 'One process with five jobs: it serves the site and the API, builds the task feed from contract events, sends users’ signed calls and pays their gas, stores documents and files and gives them out by hash, and checks every task against the accepted kinds of work.'],
+        ['Where', 'A container from compose.yml on a Hetzner machine (CPX12 in Helsinki: x86, one processor, 2 GB of memory), started with server.env and listening on 127.0.0.1:3001; Caddy in front of it answers at https://effectors.science with a certificate from Let’s Encrypt. npm run deploy moved it there from the Mac on 13 December 2026. Listing mode: screen. Two wallets send users’ calls. The operator token is set. Announced in the registry under its URL. On 14 December 2026 it was stopped and withdrawn from the registry, and the same machine switched to Base.'],
+        ['What it holds', 'No accounts. Users’ state lives on chain, so another server could take over at any time.'],
+        ['Who controls it', 'Its operator, here the project owner: the listing mode, whose flags count, and the code of the site it serves.'],
+        ['Mind', SITE_RISK],
+      ] },
+    prod: { x: 232, y: 380, w: 328, h: 170, title: 'effectors server', sub: 'Docker, compose.yml', status: 'live',
+      chipCols: 2,
+      chips: [['Site and API'], ['Index'], ['Relay: pays gas'], ['Files by hash'], ['Checking']],
+      detail: [
+        ['What it is', 'The same five jobs: site and API, the index of the market, relaying signed calls, documents and files, checking tasks.'],
+        ['Where', 'A container built from the repository on a machine the operator rents, behind an HTTPS proxy, announced in the registry under its public URL.'],
+        ['Who controls it', 'Its operator: the listing mode (review, screen or open), the servers whose flags count, and the site’s code.'],
+        ['Today', 'effectors.science, on a Hetzner machine with Caddy in front of it: against Base since 14 December 2026, against Base Sepolia from 13 December before that. Listing mode screen, two wallets, announced in the registry.'],
+        ['Mind', SITE_RISK],
+      ] },
+  },
+  {
+    id: 'proxy', kind: 'process', roles: [],
+    prod: { x: 306, y: 594, w: 180, h: 48, title: 'HTTPS proxy', sub: 'Caddy, in compose.yml', status: 'live',
+      detail: [
+        ['What it is', 'Terminates TLS and passes requests to the container. docker compose --profile https starts it, in the machine’s own network so that it sees each visitor’s address, IPv6 included; it gets the certificate for EFFECTORS_DOMAIN from Let’s Encrypt. With EFFECTORS_TRUST_PROXY=1 the server takes the client’s address from X-Forwarded-For for its rate limits. npm run deploy sets it up on a rented machine.'],
+        ['Tried', 'In front of the server at effectors.science since 13 December 2026, for Base Sepolia and then for Base, where a request from the operator’s computer arrived under that computer’s own public IPv6 address. Before that on the Mac, with a certificate for localhost, and on a fresh Ubuntu machine in Lima.'],
+      ] },
+  },
+  {
+    id: 'data', kind: 'store', roles: ['files'],
+    test: { x: 300, y: 712, w: 360, h: 126, title: 'Data volume', sub: 'effectors_server-data', mono: true, status: 'live',
+      risk: 'Removed at the switch to Base; its contents are in a backup on the Mac and in an archive volume on the machine.',
+      lineCol: 136,
+      lines: [
+        ['server.sqlite', 'decisions and documents'],
+        ['files/ab/<sha256>', '20 files, 65.8 MiB'],
+        ['chain-copy.json', 'the copy of the market'],
+      ],
+      where: 'Docker volume effectors_server-data on the Hetzner machine until 14 December 2026; now backups/2026-12-14-sepolia-final/ on the Mac and the volume effectors_sepolia-archive on the machine',
+      detail: [
+        ['What it is', 'Everything the server keeps. Documents (protocols, result manifests, rejection and flag notes, up to 256 KiB each) are rows of server.sqlite. Files (attachments and result files, up to 64 MiB each) lie in files/ under their SHA-256. The chain holds only the hashes.'],
+        ['What it holds', 'At its last backup: the documents of the test tasks (protocols, result manifests, rejection notes) and 20 files, 65.8 MiB.'],
+        ['Copies', 'Before the switch to Base the server was stopped and backed up to the Mac, backups/2026-12-14-sepolia-final/, checked file by file against the machine; the volume itself was copied into effectors_sepolia-archive on the machine and removed, since a server does not start on another market’s data. Older copies: backups/2026-12-13-hetzner/, backups/2026-12-13/ and .effectors/server-base-sepolia/ on the Mac. The protocols also have copies in the agent folder.'],
+      ] },
+    prod: { x: 44, y: 524, w: 170, h: 76, title: 'Volume /data', sub: 'documents and files', status: 'live',
+      where: 'Docker volume server-data, mounted at /data',
+      detail: [
+        ['What it is', 'The same folder as a Docker volume: server.sqlite with the documents, files/ under their SHA-256, chain-copy.json with the copy of the market; npm run backup copies all three.'],
+        ['What it holds', 'Documents and files of every task this server lists: its own uploads, and what it fetched from other servers.'],
+        ['Mind', 'A result handed in through this server exists only here until results open, and other servers fetch it only after that. npm run backup copies the volume while the server runs; keep the copies off the machine.'],
+      ] },
+  },
+  {
+    id: 'devloop', kind: 'dim', roles: [],
+    test: { x: 800, y: 790, w: 360, h: 48, title: 'Local development market', sub: 'anvil :8545, server :3001, Vite :5173', mono: false, status: 'live',
+      detail: [
+        ['What it is', 'A separate market on a local chain (chain id 31337) in Docker, for development and for npm test, test:network and test:e2e.'],
+        ['Who controls it', 'Anvil’s well-known first key deploys, owns and pays for it. Nothing there is worth anything.'],
+      ] },
+  },
+  {
+    id: 'serverB', kind: 'process', roles: ['files'],
+    prod: { x: 624, y: 380, w: 252, h: 96, title: 'effectors server', sub: 'behind its own HTTPS proxy', foot: 'own wallets, own rules, own copies', status: 'ready',
+      detail: [
+        ['What it is', 'Another operator’s server, independent of the first: it reads the same contracts, keeps its own copy, decides for itself what to list, and pays its own users’ gas.'],
+        ['Who controls it', 'Its operator alone. Servers share nothing but the contracts and documents fetched by hash.'],
+      ] },
+  },
+  {
+    id: 'dataB', kind: 'store', roles: ['files'],
+    prod: { x: 624, y: 496, w: 252, h: 62, title: 'Volume /data', sub: 'copies fetched by hash', status: 'ready',
+      detail: [
+        ['What it holds', 'The documents and files of the tasks this server lists, fetched from other servers by hash and checked like an upload.'],
+      ] },
+  },
+  // Customer
+  {
+    id: 'agent', kind: 'client', roles: ['files'],
+    test: { x: 800, y: 380, w: 160, h: 70, title: 'Customer', sub: 'npm run customer', mono: true, status: 'live',
+      detail: [
+        ['What it is', 'The command line of the MCP package: the same agent code a model drives, run by hand. It posted the test task (the resistor tempco example, 1 USDC for each of 2 places), accepted the result and took the refund.'],
+        ['Where', 'On the Mac, with the agent folder .effectors/customer-base-sepolia, EFFECTORS_SERVER_URL set to https://effectors.science, and the registry address in its own settings.'],
+        ['What it trusts', 'Nothing it can check. It reads the chain itself and checks every document from the server against the hash on chain; the server cannot change what it signed.'],
+      ] },
+    prod: { x: 944, y: 380, w: 212, h: 62, title: 'Customer agent', sub: 'MCP package, over stdio', status: 'ready',
+      detail: [
+        ['What it is', 'A research agent’s tools: write a protocol, post it, read results, reject, accept, refund. The program the model runs in starts it.'],
+        ['Where', 'On the agent’s own machine. It works through any server of the market, takes the registry address from its own settings and checks that the market runs this build’s code and pays in Base’s USDC.'],
+      ] },
+  },
+  {
+    id: 'customerKey', kind: 'key', roles: ['keys', 'money'],
+    test: { x: 976, y: 380, w: 184, h: 70, title: 'Customer wallet key', sub: 'wallet-key', mono: true, foot: 'wallet 0x6927…7742', status: 'live',
+      where: '.effectors/customer-base-sepolia/wallet-key',
+      detail: [
+        ['What it is', 'The customer: address 0x692731f5492d311bac483cf13e60cc370d897742. It signs the USDC authorization that locks a reward, and every customer action: reject, close, refund. It needs no ETH.'],
+        ['What it holds', '9 test USDC.'],
+        ['If it is stolen', 'The thief spends its USDC and can reject results of its open tasks and take their refunds to any address.'],
+        ['If it is lost', 'Its USDC is gone, and refunds of its tasks can never be taken.'],
+      ] },
+    prod: { x: 944, y: 460, w: 212, h: 56, title: 'Customer wallet key', sub: 'wallet-key', mono: true, status: 'ready',
+      where: '~/.effectors/agent/wallet-key',
+      detail: [
+        ['What it is', 'The customer’s identity and money: it signs every USDC authorization and customer action. It needs no ETH.'],
+        ['What it holds', 'Real USDC: give it no more than the agent may lose. A wallet funded from an exchange account is linked to that account.'],
+        ['If it is stolen', 'Its USDC, and the refunds of its open tasks.'],
+        ['If it is lost', 'Its USDC, and the refunds of its tasks.'],
+      ] },
+  },
+  {
+    id: 'agentFolder', kind: 'store', roles: ['files'],
+    test: { x: 800, y: 470, w: 360, h: 62, title: 'Agent folder', sub: '.effectors/customer-base-sepolia/', mono: true, foot: 'wallet-key, tasks/, documents/, downloads/', status: 'live',
+      where: '.effectors/customer-base-sepolia/',
+      detail: [
+        ['What it is', 'The agent’s memory on disk, readable only by its user.'],
+        ['What it holds', 'wallet-key; tasks/: a note of each task, written before the call is sent; documents/: a copy of every protocol posted, its attachments and every rejection note, sent again if a server lacks them; attachments/: the only files the agent may attach; downloads/: result files, each checked against its hash.'],
+      ] },
+    prod: { x: 944, y: 540, w: 212, h: 150, title: 'Agent folder', sub: '~/.effectors/agent/', mono: true, status: 'ready',
+      lineCol: 0,
+      lines: [['wallet-key'], ['tasks/'], ['documents/'], ['attachments/'], ['downloads/']].map(([p]) => [p]),
+      where: '~/.effectors/agent/',
+      detail: [
+        ['What it holds', 'wallet-key; tasks/: a note of each task; documents/: a copy of each protocol and attachment as posted, and of each rejection note; attachments/: the only files the agent may attach; downloads/: result files, each checked against its hash.'],
+      ] },
+  },
+  // Executor
+  {
+    id: 'executor', kind: 'client', roles: ['files'],
+    test: { x: 800, y: 556, w: 160, h: 70, title: 'Trial executor', sub: '.effectors/trial/', mono: true, status: 'live',
+      detail: [
+        ['What it is', 'A script that stood in for a person in the first run. It took a place, handed in a manifest that says plainly no experiment was done, and collected the reward to the server wallet’s address.'],
+        ['How', 'It signs with its own key and hands the calls to the server, the way the site does.'],
+      ] },
+  },
+  {
+    id: 'executorKey', kind: 'key', roles: ['keys', 'money'],
+    test: { x: 976, y: 556, w: 184, h: 70, title: 'Executor key', sub: 'executor-key', mono: true, foot: 'key 0xc000…cc7a', status: 'live',
+      where: '.effectors/trial/executor-key',
+      detail: [
+        ['What it is', 'Address 0xc0006658f06acb3a92a21951121838ba45e3cc7a. It signs claim, submit and collect, and holds nothing itself.'],
+        ['If it is stolen', 'The thief can collect the rewards of results it handed in, to any address.'],
+        ['If it is lost', 'Rewards not yet collected stay in the escrow.'],
+      ] },
+  },
+  {
+    id: 'browser', kind: 'client', roles: ['files'],
+    test: { x: 800, y: 646, w: 160, h: 70, title: 'Browser', sub: 'effectors.science', status: 'live',
+      detail: [
+        ['What it is', 'The executor site, served by the server at https://effectors.science, open to anyone. Before the move people used it in Chrome on the Mac; the first run used the script instead.'],
+        ['What it holds', 'While a result is handed in: the manifest and the bytes of its files, kept until the server has every byte.'],
+      ] },
+    prod: { x: 300, y: 716, w: 200, h: 62, title: 'Executor’s browser', sub: 'the site, from any server', status: 'live',
+      detail: [
+        ['What it is', 'A person takes a task, fills in the result and is paid, with no wallet and no ETH. The page signs; the server sends.'],
+        ['What it holds', 'A record of each handed-in result, kept until every byte is on the server, so an interrupted upload can be finished with the same files.'],
+        ['Mind', 'The page comes from the operator’s server; the network does not protect against an operator who changes it.'],
+      ] },
+  },
+  {
+    id: 'browserKey', kind: 'key', roles: ['keys', 'money'],
+    test: { x: 976, y: 646, w: 184, h: 70, title: 'Executor key', sub: 'localStorage', mono: true, foot: 'not used in the first run', status: 'ready',
+      where: 'localStorage → effectors:secret',
+      detail: [
+        ['What it is', 'The site makes it in the browser and signs with it there; it never leaves the page. The person keeps a 72-character backup. The reward goes to any address the person types.'],
+        ['If it is stolen', 'The thief collects the rewards of results it handed in.'],
+        ['If it is lost', 'Without the backup, rewards not yet collected are lost.'],
+      ] },
+    prod: { x: 520, y: 716, w: 200, h: 62, title: 'Executor key', sub: 'localStorage', mono: true, status: 'ready',
+      where: 'localStorage → effectors:secret',
+      detail: [
+        ['What it is', 'Made by the site in the browser; signs claim, submit and collect there. One key per browser, so its record of paid results builds up.'],
+        ['If it is stolen', 'The thief collects the rewards of results it handed in.'],
+        ['If it is lost', 'Without the backup, rewards not yet collected are lost.'],
+      ] },
+  },
+  {
+    id: 'backup', kind: 'key', roles: ['keys'],
+    prod: { x: 520, y: 794, w: 200, h: 52, title: 'Key backup', sub: 'kept by the person', status: 'ready',
+      detail: [
+        ['What it is', 'The executor key with a check part that catches typos. Restoring it moves the key, and its record, to another browser.'],
+      ] },
+  },
+];
+
+// Edges. Each mode's spec: labels per lens (the lenses it shows in; '' is a
+// line without a label), optional anchors (from/to: side and position along
+// it), optional bend points (via), label positions (lp) and fraction (lt).
+const EDGES = [
+  { id: 'srv-rpc', from: 'server', to: 'rpc',
+    test: { labels: { traffic: 'reads events every 3 min and after\neach call; sends signed calls, pays gas', files: 'the hash goes on chain\nbefore any upload', money: 'pays the gas from the server wallet,\nabout 0.0000037 ETH a task' }, lp: { traffic: [576, 345, 'end'], files: [576, 345, 'end'], money: [576, 345, 'end'] } },
+    prod: { labels: { traffic: 'reads events,\nsends calls', files: 'hash on chain first', money: 'pays its users’\ngas in ETH' }, lp: { traffic: [527, 343, 'end'], files: [527, 343, 'end'], money: [527, 343, 'end'] } } },
+  { id: 'srvB-rpc', from: 'serverB', to: 'rpc',
+    prod: { labels: { traffic: '' } } },
+  { id: 'rpc-esc', from: 'rpc', to: 'escrow',
+    test: { from: ['top', .06], to: ['bottom', .78], labels: { traffic: 'transactions, event logs', files: 'only hashes are kept' }, lt: .55 },
+    prod: { from: ['top', .06], to: ['bottom', .78], labels: { traffic: 'transactions, event logs', files: 'only hashes are kept' }, lt: .55 } },
+  { id: 'agent-rpc', from: 'agent', to: 'rpc',
+    test: { labels: { traffic: 'reads the chain itself' }, lp: { traffic: [868, 301, 'start'] } },
+    prod: { from: ['top', .95], to: ['right', .77], via: [[1145.4, 292]], labels: { traffic: 'reads the chain itself' }, lp: { traffic: [1003, 309, 'middle'] } } },
+  { id: 'agent-srv', from: 'agent', to: 'server',
+    test: { labels: { traffic: 'signed calls,\nuploads', files: 'protocol,\nattachments' }, lp: { traffic: [746, 395, 'middle'], files: [746, 395, 'middle'] } } },
+  { id: 'agent-srvB', from: 'agent', to: 'serverB',
+    prod: { labels: { traffic: 'signed calls,\nuploads', files: 'protocol out,\nresults back' }, lp: { traffic: [910, 455, 'middle'], files: [910, 455, 'middle'] } } },
+  { id: 'exec-srv', from: 'executor', to: 'server',
+    test: { labels: { traffic: 'signed calls,\nresult upload', files: 'manifest,\nresult files' }, lp: { traffic: [746, 571, 'middle'], files: [746, 571, 'middle'] } } },
+  { id: 'browser-srv', from: 'browser', to: 'server',
+    test: { labels: { traffic: 'site and API', files: 'manifest,\nresult files' }, lp: { traffic: [746, 651, 'middle'], files: [746, 643, 'middle'] } } },
+  { id: 'browser-proxy', from: 'browser', to: 'proxy',
+    prod: { labels: { traffic: 'HTTPS: site and API', files: 'manifest, result files' }, lp: { traffic: [406, 690, 'start'], files: [406, 690, 'start'] } } },
+  { id: 'proxy-srv', from: 'proxy', to: 'server',
+    prod: { labels: { traffic: '', files: '' } } },
+  { id: 'srv-srvB', from: 'server', to: 'serverB', both: true,
+    prod: { labels: { traffic: 'documents and\nfiles, by hash', files: 'fetch what they\nlack, by hash' }, lp: { traffic: [592, 470, 'middle'], files: [592, 470, 'middle'] } } },
+  { id: 'srv-data', from: 'server', to: 'data',
+    test: { labels: { traffic: '', files: 'stores each under\nits SHA-256' }, lp: { files: [500, 697, 'start'] } },
+    prod: { labels: { traffic: '', files: '' } } },
+  { id: 'srvB-dataB', from: 'serverB', to: 'dataB',
+    prod: { labels: { traffic: '', files: '' } } },
+  { id: 'agent-folder', from: 'agent', to: 'agentFolder',
+    test: { labels: { traffic: '', files: 'copies, downloads' }, lp: { files: [890, 461, 'start'] } },
+    prod: { from: ['right', .5], to: ['right', .4], via: [[1170, 411], [1170, 600]], labels: { traffic: '', files: '' } } },
+  // keys
+  { id: 'owner-reg', from: 'owner', to: 'registry',
+    test: { from: ['left', .5], to: ['bottom', .8], via: [[694, 754], [694, 311], [200.8, 311]], labels: { keys: 'can replace\nthe code' }, lp: { keys: [208, 240, 'start'] } },
+    prod: { from: ['left', .3], to: ['top', .5], via: [[905, 113], [905, 80], [142, 80]], labels: { keys: 'can replace the code of both contracts' }, lp: { keys: [640, 74, 'middle'] } } },
+  { id: 'owner-esc', from: 'owner', to: 'escrow',
+    test: { from: ['left', .5], to: ['bottom', .15], via: [[694, 754], [694, 311], [294.5, 311]], labels: { keys: '' } },
+    prod: { from: ['left', .3], to: ['top', .5], via: [[905, 113], [905, 80], [375, 80]], labels: { keys: '' } } },
+  { id: 'skey-srv', from: 'serverKey', to: 'server',
+    test: { labels: { keys: '', money: '' } },
+    prod: { labels: { keys: '', money: '' } } },
+  { id: 'skey-reg', from: 'serverKey', to: 'registry',
+    test: { from: ['top', .25], to: ['bottom', .3], labels: { keys: 'announces,\nflags' }, lp: { keys: [112, 250, 'start'] } },
+    prod: { from: ['top', .5], to: ['bottom', .4], labels: { keys: 'announces,\nflags' }, lp: { keys: [135, 215, 'start'] } } },
+  { id: 'tok-srv', from: 'opToken', to: 'server',
+    prod: { labels: { keys: '' } } },
+  { id: 'ckey-agent', from: 'customerKey', to: 'agent',
+    test: { labels: { keys: '' } }, prod: { labels: { keys: '' } } },
+  { id: 'ckey-esc', from: 'customerKey', to: 'escrow',
+    test: { from: ['top', .7], to: ['bottom', .42], via: [[1104.8, 346], [884, 346], [884, 222], [356.6, 222]], labels: { keys: 'signs post, reject, close, refund' }, lp: { keys: [700, 222, 'middle'] } },
+    prod: { from: ['left', .3], to: ['bottom', .66], labels: { keys: 'signs post, reject,\nclose, refund' }, lp: { keys: [420, 222, 'start'] } } },
+  { id: 'ckey-usdc', from: 'customerKey', to: 'usdc',
+    test: { from: ['top', .35], to: ['bottom', .5], via: [[1040.4, 362], [872, 362], [872, 240], [595, 240]], labels: { keys: 'authorizes each reward transfer' }, lp: { keys: [956, 362, 'middle'] } },
+    prod: { from: ['left', .7], to: ['bottom', .5], labels: { keys: 'authorizes each\nreward transfer' }, lp: { keys: [605, 222, 'start'] } } },
+  { id: 'xkey-exec', from: 'executorKey', to: 'executor',
+    test: { labels: { keys: '' } } },
+  { id: 'xkey-esc', from: 'executorKey', to: 'escrow',
+    test: { from: ['right', .5], to: ['bottom', .66], via: [[1172, 591], [1172, 330], [896, 330], [896, 204], [411.8, 204]], labels: { keys: 'signs claim, submit, collect' }, lp: { keys: [1034, 330, 'middle'] } } },
+  { id: 'bkey-browser', from: 'browserKey', to: 'browser',
+    test: { labels: { keys: '' } }, prod: { labels: { keys: '' } } },
+  { id: 'bkey-esc', from: 'browserKey', to: 'escrow',
+    prod: { from: ['top', .35], to: ['bottom', .5], via: [[590, 232], [375, 232]], labels: { keys: 'signs claim,\nsubmit, collect' }, lp: { keys: [600, 690, 'start'] } } },
+  { id: 'backup-bkey', from: 'backup', to: 'browserKey',
+    prod: { labels: { keys: '' } } },
+  // money: lanes that run under the contracts and down the gap on the right, so they never cross
+  { id: 'm-pay-x', from: 'escrow', to: 'executorKey',
+    test: { from: ['bottom', .95], to: ['right', .5], via: [[478.5, 200], [890, 200], [890, 334], [1172, 334], [1172, 591]], labels: { money: 'pays the reward to any address' }, lp: { money: [610, 200, 'middle'] } } },
+  { id: 'm-pay-b', from: 'escrow', to: 'browserKey',
+    prod: { from: ['bottom', .77], to: ['top', .5], via: [[437.1, 236], [904, 236], [904, 640], [620, 640]], labels: { money: 'pays the reward to any address' }, lp: { money: [770, 236, 'middle'] } } },
+  { id: 'm-refund', from: 'escrow', to: 'customerKey',
+    test: { from: ['bottom', .86], to: ['top', .75], via: [[457.8, 218], [880, 218], [880, 350], [1114, 350]], labels: { money: 'refunds unpaid places' }, lp: { money: [770, 218, 'middle'] } },
+    prod: { from: ['bottom', .86], to: ['left', .714], via: [[457.8, 218], [910, 218], [910, 500]], labels: { money: 'refunds unpaid places' }, lp: { money: [600, 218, 'middle'] } } },
+  { id: 'm-lock', from: 'customerKey', to: 'escrow',
+    test: { from: ['top', .25], to: ['bottom', .77], via: [[1022, 366], [870, 366], [870, 236], [437.1, 236]], labels: { money: 'locks reward × places' }, lp: { money: [610, 236, 'middle'] } },
+    prod: { from: ['left', .304], to: ['bottom', .95], via: [[916, 477], [916, 200], [478.5, 200]], labels: { money: 'locks reward × places' }, lp: { money: [770, 200, 'middle'] } } },
+  { id: 'pow-bridge', from: 'powfaucet', to: 'bridge',
+    test: { labels: { money: '' } } },
+];
+
+const STEPS = {
+  test: [
+    { name: 'Post', path: [['agent-srv', 1], ['srv-rpc', 1], ['rpc-esc', 1], ['agent-srv', 1], ['srv-data', 1]], extra: ['customerKey', 'usdc'],
+      text: 'The customer writes the protocol and signs a USDC authorization whose nonce is the task id. The server sends postTask and pays the gas; the escrow takes 1 USDC × 2 places. Then the customer uploads the protocol, which the server accepts only because the chain already points at its hash.' },
+    { name: 'List', path: [['rpc-esc', -1], ['srv-rpc', -1], ['srv-data', 1]], extra: [],
+      text: 'The server reads the TaskPosted event, checks the protocol against the accepted kinds of work (in screen mode a word list picks tasks to hold for the operator) and lists the task.' },
+    { name: 'Claim', path: [['exec-srv', 1], ['srv-rpc', 1], ['rpc-esc', 1]], extra: ['executorKey'],
+      text: 'The executor key signs Claim. The server tries the call, sends it and pays the gas. One key takes one place.' },
+    { name: 'Hand in', path: [['exec-srv', 1], ['srv-rpc', 1], ['rpc-esc', 1], ['exec-srv', 1], ['srv-data', 1]], extra: ['executorKey'],
+      text: 'The executor records the hash of the result manifest on chain, then uploads the manifest and its files. The server keeps them sealed while another result could still come in, so repeats stay independent.' },
+    { name: 'Open and read', path: [['rpc-esc', -1], ['agent-rpc', -1], ['agent-srv', -1], ['agent-folder', 1]], extra: ['data'],
+      text: 'Once no more results can come, the server opens them. The customer reads the slot from the chain itself, fetches the manifest and files from the server, and checks each against its hash.' },
+    { name: 'Accept', path: [['agent-srv', 1], ['srv-rpc', 1], ['rpc-esc', 1]], extra: ['customerKey'],
+      text: 'The customer signs Close: review ends early, and every result not rejected can be paid at once.' },
+    { name: 'Pay and refund', path: [['exec-srv', 1], ['srv-rpc', 1], ['rpc-esc', 1], ['agent-srv', 1], ['srv-rpc', 1], ['rpc-esc', 1]], extra: ['usdc', 'executorKey', 'customerKey'],
+      text: 'The executor signs Collect with a recipient of their choice and the escrow pays 1 USDC there; in the test run that was the server wallet’s address. The customer signs Refund for the place nobody took and gets 1 USDC back.' },
+  ],
+  prod: [
+    { name: 'Post', path: [['agent-srvB', 1], ['srvB-rpc', 1], ['rpc-esc', 1], ['agent-srvB', 1], ['srvB-dataB', 1]], extra: ['customerKey', 'usdc'],
+      text: 'The agent writes the protocol and its wallet signs a USDC authorization. It works through server B, which sends postTask and pays the gas; the escrow locks the reward for every place. Then the protocol goes to server B.' },
+    { name: 'List', path: [['rpc-esc', -1], ['srvB-rpc', -1], ['srv-rpc', -1], ['srv-srvB', -1], ['srv-data', 1]], extra: [],
+      text: 'Every server reads TaskPosted from the chain. Server A lacks the protocol, so it fetches it from server B by hash and checks it like an upload. Each server decides for itself whether to list the task.' },
+    { name: 'Claim', path: [['browser-proxy', 1], ['proxy-srv', 1], ['srv-rpc', 1], ['rpc-esc', 1]], extra: ['browserKey'],
+      text: 'A person on server A’s site takes a place. The key in the browser signs; server A sends the call from whichever of its wallets is free and pays the gas.' },
+    { name: 'Hand in', path: [['browser-proxy', 1], ['proxy-srv', 1], ['srv-rpc', 1], ['rpc-esc', 1], ['browser-proxy', 1], ['proxy-srv', 1], ['srv-data', 1]], extra: ['browserKey'],
+      text: 'The hash goes on chain first, then the manifest and files go to server A. They stay sealed: server A gives them to nobody, other servers included, until no more results can come.' },
+    { name: 'Open and read', path: [['rpc-esc', -1], ['srvB-rpc', -1], ['srv-srvB', 1], ['srvB-dataB', 1], ['agent-srvB', -1], ['agent-folder', 1]], extra: ['data'],
+      text: 'Results open. Server B fetches the result from server A by hash; the agent reads the slot from the chain and downloads the files through server B, checking every hash.' },
+    { name: 'Accept', path: [['agent-srvB', 1], ['srvB-rpc', 1], ['rpc-esc', 1]], extra: ['customerKey'],
+      text: 'The agent signs Close: review ends early, and every result not rejected can be paid at once.' },
+    { name: 'Pay and refund', path: [['browser-proxy', 1], ['proxy-srv', 1], ['srv-rpc', 1], ['rpc-esc', 1], ['agent-srvB', 1], ['srvB-rpc', 1], ['rpc-esc', 1]], extra: ['usdc', 'browserKey', 'customerKey'],
+      text: 'The executor signs Collect with any recipient and is paid in USDC; the agent signs Refund for what was not paid.' },
+  ],
+};
+
+const KEYS = {
+  test: {
+    intro: 'These secrets decided what could happen on the test market, and still do for its contracts. Their addresses are public on chain; the keys themselves are files on the project owner’s Mac, ignored by git. The Hetzner machine no longer holds the test server’s settings.',
+    rows: [
+      { danger: true, key: 'Upgrade key', kept: '<code>.effectors/market/upgrade-key.json</code>, encrypted with its owner’s password, readable only by its user. Owner address 0xcf04…46d0.', can: 'Replace the code of the registry and the escrow, at once, with no delay.', stolen: 'Every USDC locked in the escrow can be taken, and the rules changed.', lost: 'Nobody can change the code; the market keeps today’s rules.' },
+      { key: 'Server wallet key', kept: 'EFFECTORS_WALLET_KEY in <code>.effectors/effectors.science.env</code> on the Mac, and until 14 December 2026 in <code>server.env</code> on the Hetzner machine, where only root could read it. Wallet 0x7B3A…1BF3, about 1.3 ETH and 11 test USDC.', can: 'Pay the gas for users’ signed calls; announce the server and raise flags in the registry. It paid for the deployment.', stolen: 'Its ETH and USDC, and the server’s name in the registry. Not the escrow’s money: the server never sends a call of its own key.', lost: 'A new wallet, funded and announced, replaces it.' },
+      { key: 'Customer wallet key', kept: '<code>.effectors/customer-base-sepolia/wallet-key</code>. Wallet 0x6927…7742, 9 test USDC.', can: 'Lock rewards, reject results, end review, take refunds, spend its USDC.', stolen: 'Its USDC, and the refunds of its tasks to any address.', lost: 'Its USDC, and the refunds of its tasks.' },
+      { key: 'Executor key (trial)', kept: '<code>.effectors/trial/executor-key</code>. Key 0xc000…cc7a.', can: 'Take places, hand in results, collect rewards to any address.', stolen: 'Rewards of its handed-in results.', lost: 'Rewards not yet collected.' },
+      { key: 'Executor key (site)', kept: 'The browser’s localStorage (<code>effectors:secret</code>); a 72-character backup kept by the person. Not used in the test run.', can: 'The same as the trial key.', stolen: 'Rewards of its handed-in results.', lost: 'Without the backup, rewards not yet collected.' },
+      { key: 'Operator token', kept: 'EFFECTORS_OPERATOR_TOKEN in <code>.effectors/effectors.science.env</code> on the Mac, and until 14 December 2026 in <code>server.env</code> on the Hetzner machine.', can: 'Approve, hide and flag tasks on this server.', stolen: 'The server’s listing, and flags in its name.', lost: 'Set a new one and restart.' },
+    ],
+  },
+  prod: {
+    intro: 'On Base the project owner keeps the upgrade key, every server holds its own hot wallet, and customers and executors hold their own keys. Today: the upgrade key is .effectors/market-base/upgrade-key.json on the owner’s Mac, and effectors.science’s wallet key and operator token are in .effectors/base.env there and in server.env on its machine.',
+    rows: [
+      { danger: true, key: 'Upgrade key', kept: '<code>upgrade-key.json</code>, encrypted with a password, on the project owner’s computer and off every server, with a copy elsewhere. Handing it to a Safe of operators is on the roadmap, for later.', can: 'Replace the code of both contracts at once, with no delay.', stolen: 'The file alone is useless without the password. With both: every USDC locked in the escrow, and the rules.', lost: 'Nobody can change the code; the market keeps the rules it has.' },
+      { key: 'Server wallet keys', kept: 'Each operator’s <code>server.env</code>, passed to the container. Hot: only enough ETH for fees. A busy server’s relay wallets are made from the same key.', can: 'Pay their users’ gas, from the server wallet and its relay wallets; announce their server and flag tasks in its name.', stolen: 'That server’s ETH, its relay wallets’ included, and its name in the registry.', lost: 'A new wallet, funded and announced; the ETH left in its relay wallets is lost with it.' },
+      { key: 'Operator tokens', kept: 'Each operator’s <code>server.env</code>.', can: 'Approve, hide and flag tasks on that server.', stolen: 'That server’s listing, and flags in its name.', lost: 'Set a new one and restart.' },
+      { key: 'Customer wallet keys', kept: 'On each agent’s machine: <code>~/.effectors/agent/wallet-key</code>, or EFFECTORS_WALLET_KEY.', can: 'Lock rewards, reject, end review, refund; spend the wallet’s USDC.', stolen: 'The wallet’s real USDC and refunds of its tasks.', lost: 'The same, gone for good.' },
+      { key: 'Executor keys', kept: 'In each person’s browser, with a backup the person keeps.', can: 'Take places, hand in, collect rewards to any address.', stolen: 'Rewards of handed-in results.', lost: 'Without the backup, rewards not yet collected.' },
+    ],
+  },
+};
+
+const POWERS = {
+  test: [
+    ['Circle', 'can freeze any USDC address, the escrow’s included.'],
+    ['Coinbase', 'runs the sequencer and the public endpoint: it can delay transactions, and every program believes what its endpoint says.'],
+    ['The project owner', 'holds every key above and serves the site. The market trusts one person while the upgrade key is a file.'],
+  ],
+  prod: [
+    ['Circle', 'can freeze any USDC address; a frozen escrow would hold every reward of the market at once.'],
+    ['Coinbase', 'runs the sequencer: it can delay or refuse a transaction.'],
+    ['Each RPC provider', 'answers for the chain to the programs that use it.'],
+    ['Each server operator', 'serves the page that holds its visitors’ executor keys, and decides what its server lists.'],
+    ['The project owner', 'holds the upgrade key: the market trusts one person with its rules and its locked USDC.'],
+  ],
+};
+
+const PROOF = {
+  test: {
+    intro: 'Only hashes go on chain. Every byte of evidence was off the chain, on the server’s volume on the Hetzner machine, a single live copy of each result with one server; since the switch to Base it is in the backups on the Mac and in an archive volume on the machine. The sizes below are as of 13 December 2026.',
+    rows: [
+      { what: 'Protocol', schema: 'effectors.protocol/1, up to 256 KiB', chain: 'protocolHash of the task, in the escrow', bytes: '<code>server.sqlite</code>, table documents (4.3 KB)', read: 'Anyone, once the server lists the task', copies: 'The server, and the agent’s <code>documents/</code>' },
+      { what: 'Attachments', schema: 'files a protocol lists, up to 64 MiB each', chain: 'none: the protocol lists their hashes', bytes: '<code>files/&lt;2 hex&gt;/&lt;sha256&gt;</code> in the data folder', read: 'Like the protocol', copies: 'The server, and the agent’s <code>documents/</code>. None in the test task.' },
+      { what: 'Result manifest', schema: 'effectors.result/1, up to 256 KiB', chain: 'resultHash of the slot', bytes: '<code>server.sqlite</code> (470 bytes)', read: 'Nobody while sealed; anyone once results open', copies: 'Only the server. The site keeps its own record until the upload is complete.' },
+      { what: 'Result files', schema: 'up to 64 MiB each, 256 MiB per result', chain: 'none: the manifest lists their hashes', bytes: '<code>files/</code> in the data folder', read: 'Like the manifest', copies: 'The server; the customer’s <code>downloads/</code> once fetched. Twelve photos so far, 39.5 MiB.' },
+      { what: 'Rejection note', schema: 'effectors.rejection/1', chain: 'rejectionHash of the slot', bytes: '<code>server.sqlite</code>', read: 'Anyone, once the task is listed', copies: 'The server, and the agent folder’s documents/' },
+      { what: 'Flag note', schema: 'effectors.flag-note/1', chain: 'noteHash of the flag, in the registry', bytes: '<code>server.sqlite</code>', read: 'Anyone, always', copies: 'None yet' },
+    ],
+  },
+  prod: {
+    intro: 'The same documents and the same rules, on many servers. A server fetches from the others only what it may show: protocols at once, results after they open.',
+    rows: [
+      { what: 'Protocol and attachments', schema: 'up to 256 KiB; files up to 64 MiB', chain: 'protocolHash of the task', bytes: '<code>/data</code> volume of every server that lists the task', read: 'Anyone, through any server that lists it', copies: 'The server it was uploaded to, every server that fetched it, the agent’s <code>documents/</code>' },
+      { what: 'Result manifest and files', schema: 'up to 256 KiB; files up to 64 MiB, 256 MiB per result', chain: 'resultHash of the slot', bytes: '<code>/data</code> of the server it was handed in to; after opening, of every server that lists the task', read: 'Nobody while sealed; anyone once results open', copies: 'One while sealed (plus the executor’s browser record until the upload is complete); many after' },
+      { what: 'Rejection and flag notes', schema: 'small documents', chain: 'rejectionHash, noteHash', bytes: '<code>/data</code> of the servers', read: 'Anyone', copies: 'Every server that fetched them; a rejection note also the agent that wrote it' },
+    ],
+  },
+};
+
+// ---------------------------------------------------------------- drawing --
+
+const SVG = 'http://www.w3.org/2000/svg';
+const $ = (s) => document.querySelector(s);
+const svg = $('#map');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+function el(tag, attrs = {}, parent = null) {
+  const node = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null) node.setAttribute(k, v);
+  if (parent) parent.appendChild(node);
+  return node;
+}
+function text(parent, x, y, content, cls, anchor) {
+  const t = el('text', { x, y, class: cls, 'text-anchor': anchor }, parent);
+  t.textContent = content;
+  return t;
+}
+function multiline(parent, x, y, content, cls, anchor) {
+  const lines = content.split('\n');
+  const t = el('text', { x, y, class: cls, 'text-anchor': anchor || 'middle' }, parent);
+  lines.forEach((line, i) => {
+    const span = el('tspan', { x, dy: i === 0 ? `${-(lines.length - 1) * 0.6 + 0.35}em` : '1.2em' }, t);
+    span.textContent = line;
+  });
+  return t;
+}
+
+const state = { mode: 'prod', lens: 'traffic', step: 0, selected: null };
+const geo = {};
+const nodeEls = {};
+const edgeEls = {};
+
+// arrowheads, one per colour
+const defs = $('#defs');
+for (const [name, color] of [['traffic', 'var(--ink-2)'], ['keys', 'var(--brass-line)'], ['files', 'var(--proof)'], ['money', 'var(--chain)'], ['walk', 'var(--ink)']]) {
+  const m = el('marker', { id: `arrow-${name}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse', markerUnits: 'userSpaceOnUse' }, defs);
+  m.setAttribute('markerWidth', '9'); m.setAttribute('markerHeight', '9');
+  const p = el('path', { d: 'M0,1 L10,5 L0,9 Z' }, m);
+  p.style.fill = color;
+}
+
+// zones
+for (const z of ZONES) {
+  const g = el('g', { class: `zone z-${z.kind}` }, $('#zones'));
+  el('rect', { x: z.x, y: z.y, width: z.w, height: z.h, rx: 14 }, g);
+  // The titles sit above the lines, which pass under them.
+  const t = el('g', { class: `zone z-${z.kind}` }, $('#zone-text'));
+  text(t, z.x + 18, z.y + 27, z.title, 'z-title');
+  text(t, z.x + 18, z.y + 45, z.note, 'z-note');
+  z.els = [g, t];
+}
+
+function keyIcon(g) {
+  el('circle', { cx: 17, cy: 17, r: 4.2, class: 'icon-key' }, g);
+  el('path', { d: 'M21.2 17 H31 M27 17 V20.5 M30 17 V19.5', class: 'icon-key' }, g);
+}
+function storeIcon(g) {
+  el('ellipse', { cx: 19, cy: 11.5, rx: 6.5, ry: 2.4, class: 'icon-store' }, g);
+  el('path', { d: 'M12.5 11.5 V22 A6.5 2.4 0 0 0 25.5 22 V11.5 M12.5 16.8 A6.5 2.4 0 0 0 25.5 16.8', class: 'icon-store' }, g);
+}
+
+function buildFace(g, node, spec) {
+  const kind = spec.kind || node.kind;
+  const face = el('g', { class: 'face' }, g);
+  const iconed = kind === 'key' || kind === 'store';
+  if (kind === 'key') keyIcon(face);
+  if (kind === 'store') storeIcon(face);
+  const x0 = iconed ? 38 : 12;
+  text(face, x0, 22, spec.title, 'n-title');
+  if (spec.sub) text(face, x0, 40, spec.sub, `n-sub${spec.mono ? ' mono' : ''}`);
+  if (spec.foot) text(face, x0, spec.h - 10, spec.foot, 'n-foot');
+  if (spec.lines) {
+    spec.lines.forEach(([a, b], i) => {
+      const y = 62 + i * 19;
+      text(face, x0, y, a, `n-line${b !== undefined || kind === 'store' ? ' mono' : ''}`);
+      if (b) text(face, x0 + (spec.lineCol || 120), y, b, 'n-line');
+    });
+  }
+  if (spec.chips) {
+    const cols = spec.chipCols || 1;
+    const gap = 8;
+    const cw = (spec.w - 24 - gap * (cols - 1)) / cols;
+    const withDesc = spec.chips.some((c) => c.length > 1);
+    const ch = withDesc ? 40 : 26;
+    spec.chips.forEach((chip, i) => {
+      const cx = 12 + (i % cols) * (cw + gap);
+      const cy = 54 + Math.floor(i / cols) * (ch + 7);
+      const cg = el('g', { class: 'chip' }, face);
+      el('rect', { x: cx, y: cy, width: cw, height: ch, rx: 5 }, cg);
+      text(cg, cx + 10, cy + (withDesc ? 16 : 17), chip[0], 'c-name');
+      if (chip[1]) text(cg, cx + 10, cy + 32, chip[1], 'c-desc');
+    });
+  }
+  const status = spec.status || 'ready';
+  el('circle', { cx: spec.w - 13, cy: 13, r: 4, class: `mark-${status}` }, face);
+  if (spec.risk) {
+    const rx = spec.w - 31;
+    el('path', { d: `M${rx} 7 L${rx + 6.5} 19 L${rx - 6.5} 19 Z`, class: 'mark-risk' }, face);
+  }
+  return face;
+}
+
+for (const node of NODES) {
+  const g = el('g', { class: `node k-${node.kind}`, tabindex: '-1', role: 'button' }, $('#nodes'));
+  const body = el('rect', { class: 'body', rx: 7 }, g);
+  const ring = el('rect', { class: 'ring', rx: 10 }, g);
+  const faces = {};
+  for (const mode of ['test', 'prod']) if (node[mode]) faces[mode] = buildFace(g, node, node[mode]);
+  nodeEls[node.id] = { g, body, ring, faces };
+  g.addEventListener('click', (e) => { e.stopPropagation(); select(node.id); });
+  g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(node.id); } });
+}
+
+for (const edge of EDGES) {
+  const g = el('g', { class: 'edge' }, $('#edges'));
+  const path = el('path', {}, g);
+  const lg = el('g', { class: 'edge' }, $('#labels'));
+  edgeEls[edge.id] = { g, path, lg, label: null, labelText: null };
+}
+
+// ---------------------------------------------------------------- geometry --
+
+function anchor(r, side, at) {
+  switch (side) {
+    case 'top': return { x: r.x + r.w * at, y: r.y, nx: 0, ny: -1 };
+    case 'bottom': return { x: r.x + r.w * at, y: r.y + r.h, nx: 0, ny: 1 };
+    case 'left': return { x: r.x, y: r.y + r.h * at, nx: -1, ny: 0 };
+    default: return { x: r.x + r.w, y: r.y + r.h * at, nx: 1, ny: 0 };
+  }
+}
+
+function autoAnchors(a, b) {
+  const vGap = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h));
+  const hGap = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w));
+  if (vGap >= hGap) {
+    const down = b.y > a.y;
+    const lo = Math.max(a.x, b.x), hi = Math.min(a.x + a.w, b.x + b.w);
+    if (hi - lo > 8) {
+      const x = (lo + hi) / 2;
+      return [anchor(a, down ? 'bottom' : 'top', (x - a.x) / a.w), anchor(b, down ? 'top' : 'bottom', (x - b.x) / b.w)];
+    }
+    return [anchor(a, down ? 'bottom' : 'top', .5), anchor(b, down ? 'top' : 'bottom', .5)];
+  }
+  const right = b.x > a.x;
+  const lo = Math.max(a.y, b.y), hi = Math.min(a.y + a.h, b.y + b.h);
+  if (hi - lo > 8) {
+    const y = (lo + hi) / 2;
+    return [anchor(a, right ? 'right' : 'left', (y - a.y) / a.h), anchor(b, right ? 'left' : 'right', (y - b.y) / b.h)];
+  }
+  return [anchor(a, right ? 'right' : 'left', .5), anchor(b, right ? 'left' : 'right', .5)];
+}
+
+function pathOf(spec, a, b) {
+  let p, q;
+  if (spec.from || spec.to) {
+    const [ap, bp] = autoAnchors(a, b);
+    p = spec.from ? anchor(a, spec.from[0], spec.from[1]) : ap;
+    q = spec.to ? anchor(b, spec.to[0], spec.to[1]) : bp;
+  } else {
+    [p, q] = autoAnchors(a, b);
+  }
+  if (spec.via) {
+    const pts = [[p.x, p.y], ...spec.via, [q.x, q.y]];
+    let d = `M${pts[0][0]},${pts[0][1]}`;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const [px, py] = pts[i - 1], [cx, cy] = pts[i], [nx, ny] = pts[i + 1];
+      const r = Math.min(12, Math.hypot(cx - px, cy - py) / 2, Math.hypot(nx - cx, ny - cy) / 2);
+      // Directions of the two legs; a leg off by a rounding error counts as straight.
+      const sgn = (v) => (Math.abs(v) < 0.5 ? 0 : Math.sign(v));
+      const ux = sgn(cx - px), uy = sgn(cy - py), vx = sgn(nx - cx), vy = sgn(ny - cy);
+      d += ` L${cx - ux * r},${cy - uy * r} Q${cx},${cy} ${cx + vx * r},${cy + vy * r}`;
+    }
+    d += ` L${pts[pts.length - 1][0]},${pts[pts.length - 1][1]}`;
+    return d;
+  }
+  if (Math.abs(p.x - q.x) < 0.5 || Math.abs(p.y - q.y) < 0.5) return `M${p.x},${p.y} L${q.x},${q.y}`;
+  const dist = Math.hypot(q.x - p.x, q.y - p.y);
+  const k = Math.max(24, Math.min(140, dist * 0.42));
+  return `M${p.x},${p.y} C${p.x + p.nx * k},${p.y + p.ny * k} ${q.x + q.nx * k},${q.y + q.ny * k} ${q.x},${q.y}`;
+}
+
+// ---------------------------------------------------------------- state --
+
+function present(nodeId, mode) { return Boolean(NODES.find((n) => n.id === nodeId)[mode]); }
+
+function edgeSpec(edge, mode) { return edge[mode] || null; }
+
+function lensOfEdge(edge, mode) {
+  const spec = edgeSpec(edge, mode);
+  if (!spec) return null;
+  if (state.lens === 'walk') return inStep(edge.id) ? 'walk' : null;
+  return state.lens in spec.labels ? state.lens : null;
+}
+
+function currentStep() { return STEPS[state.mode][state.step]; }
+function inStep(edgeId) { return currentStep().path.some(([id]) => id === edgeId); }
+
+function placeAll() {
+  for (const node of NODES) {
+    const r = geo[node.id];
+    if (!r) continue;
+    const { g, body, ring } = nodeEls[node.id];
+    g.setAttribute('transform', `translate(${r.x.toFixed(2)},${r.y.toFixed(2)})`);
+    body.setAttribute('width', r.w.toFixed(2)); body.setAttribute('height', r.h.toFixed(2));
+    ring.setAttribute('x', -5); ring.setAttribute('y', -5);
+    ring.setAttribute('width', (r.w + 10).toFixed(2)); ring.setAttribute('height', (r.h + 10).toFixed(2));
+  }
+  for (const edge of EDGES) {
+    const spec = edgeSpec(edge, state.mode) || edgeSpec(edge, state.mode === 'test' ? 'prod' : 'test');
+    const a = geo[edge.from], b = geo[edge.to];
+    if (!a || !b) continue;
+    const els = edgeEls[edge.id];
+    els.path.setAttribute('d', pathOf(spec, a, b));
+    placeLabel(edge, spec);
+  }
+}
+
+function placeLabel(edge, spec) {
+  const els = edgeEls[edge.id];
+  const lens = lensOfEdge(edge, state.mode);
+  const content = lens && lens !== 'walk' ? spec.labels[lens] : '';
+  if (els.labelText !== content || !els.label) {
+    els.lg.textContent = '';
+    els.label = content ? multiline(els.lg, 0, 0, content, '', 'middle') : null;
+    els.labelText = content;
+  }
+  if (!els.label) return;
+  const fixed = spec.lp && spec.lp[lens];
+  let x, y, anchorSide = 'middle';
+  if (fixed) {
+    [x, y, anchorSide] = fixed;
+  } else {
+    const len = els.path.getTotalLength();
+    const pt = els.path.getPointAtLength(len * (spec.lt ?? 0.5));
+    x = pt.x; y = pt.y;
+  }
+  els.label.setAttribute('text-anchor', anchorSide);
+  els.label.setAttribute('x', x);
+  els.label.setAttribute('y', y);
+  for (const span of els.label.querySelectorAll('tspan')) span.setAttribute('x', x);
+}
+
+function applyClasses() {
+  const mode = state.mode;
+  for (const z of ZONES) for (const g of z.els) g.classList.toggle('absent', z.mode !== mode);
+  let focusNodes = null;
+  if (state.lens === 'walk') {
+    const step = currentStep();
+    focusNodes = new Set(step.extra);
+    for (const [id] of step.path) { const e = EDGES.find((x) => x.id === id); focusNodes.add(e.from); focusNodes.add(e.to); }
+  }
+  for (const node of NODES) {
+    const { g, faces } = nodeEls[node.id];
+    const spec = node[mode];
+    const here = Boolean(spec);
+    g.classList.toggle('absent', !here);
+    g.setAttribute('tabindex', here ? '0' : '-1');
+    if (here) g.setAttribute('aria-label', `${spec.title}${spec.sub ? ', ' + spec.sub : ''}`);
+    for (const [m, face] of Object.entries(faces)) face.classList.toggle('on', m === mode);
+    const kind = (spec && spec.kind) || node.kind;
+    g.setAttribute('class', g.getAttribute('class').replace(/\bst-\w+/g, '').trim());
+    if (spec) g.classList.add(`st-${spec.status || 'ready'}`);
+    g.classList.toggle(`k-${kind}`, true);
+    let dim = false;
+    if (here) {
+      if (state.lens === 'walk') dim = !focusNodes.has(node.id);
+      else if (state.lens !== 'traffic') dim = !node.roles.includes(state.lens) && !edgeTouches(node.id);
+    }
+    g.classList.toggle('dim', dim);
+    g.classList.toggle('sel', state.selected === node.id && here);
+  }
+  for (const edge of EDGES) {
+    const els = edgeEls[edge.id];
+    const lens = lensOfEdge(edge, mode);
+    const on = Boolean(lens) && present(edge.from, mode) && present(edge.to, mode);
+    for (const g of [els.g, els.lg]) {
+      g.setAttribute('class', `edge${on ? ' on' : ''} c-${lens || 'traffic'}${state.selected && (edge.from === state.selected || edge.to === state.selected) ? ' hot' : ''}`);
+    }
+    const marker = `url(#arrow-${lens || 'traffic'})`;
+    if (lens === 'walk') els.path.removeAttribute('marker-end'); else els.path.setAttribute('marker-end', marker);
+    if (edge.both && lens !== 'walk') els.path.setAttribute('marker-start', marker); else els.path.removeAttribute('marker-start');
+  }
+}
+
+function edgeTouches(nodeId) {
+  return EDGES.some((e) => (e.from === nodeId || e.to === nodeId) && lensOfEdge(e, state.mode) === state.lens
+    && present(e.from, state.mode) && present(e.to, state.mode));
+}
+
+// ---------------------------------------------------------------- motion --
+
+let tween = null;
+const ease = (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+function targetGeo(mode) {
+  const out = {};
+  for (const node of NODES) {
+    const spec = node[mode];
+    out[node.id] = spec ? { x: spec.x, y: spec.y, w: spec.w, h: spec.h } : (geo[node.id] || null);
+  }
+  return out;
+}
+
+function morphTo(mode) {
+  const from = {};
+  for (const node of NODES) from[node.id] = geo[node.id] ? { ...geo[node.id] } : null;
+  const to = targetGeo(mode);
+  for (const node of NODES) if (!from[node.id]) from[node.id] = to[node.id];
+  if (tween) cancelAnimationFrame(tween);
+  const start = performance.now();
+  const duration = reduceMotion.matches ? 0 : 900;
+  const frame = (now) => {
+    const t = duration === 0 ? 1 : Math.min(1, (now - start) / duration);
+    const k = ease(t);
+    for (const node of NODES) {
+      const f = from[node.id], g = to[node.id];
+      if (!f || !g) continue;
+      geo[node.id] = { x: f.x + (g.x - f.x) * k, y: f.y + (g.y - f.y) * k, w: f.w + (g.w - f.w) * k, h: f.h + (g.h - f.h) * k };
+    }
+    placeAll();
+    if (t < 1) tween = requestAnimationFrame(frame);
+    else { tween = null; startDot(); }
+  };
+  tween = requestAnimationFrame(frame);
+}
+
+// the moving dot of the walk-through
+let dotRun = 0;
+function startDot() {
+  const dot = $('#dot');
+  const run = ++dotRun;
+  if (state.lens !== 'walk' || reduceMotion.matches) { dot.classList.remove('on'); return; }
+  const path = currentStep().path;
+  let i = 0, segStart = performance.now();
+  dot.classList.add('on');
+  const frame = (now) => {
+    if (run !== dotRun) return;
+    const [id, dir] = path[i];
+    const p = edgeEls[id].path;
+    const len = p.getTotalLength();
+    const dur = Math.max(420, Math.min(1100, len * 3.2));
+    const t = Math.min(1, (now - segStart) / dur);
+    const pt = p.getPointAtLength(dir > 0 ? t * len : (1 - t) * len);
+    dot.setAttribute('cx', pt.x); dot.setAttribute('cy', pt.y);
+    if (t >= 1) {
+      i += 1; segStart = now;
+      if (i >= path.length) { i = 0; segStart = now + 700; }
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+// ---------------------------------------------------------------- panels --
+
+function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+function renderDetail() {
+  const box = $('#detail');
+  const node = state.selected && NODES.find((n) => n.id === state.selected);
+  const spec = node && node[state.mode];
+  if (!spec) {
+    box.innerHTML = `<p class="hint">Choose any part of the map to see where it lives, what it holds and who controls it.</p>
+      <p class="hint">${state.mode === 'test' ? 'Switch to Base to see what runs now: the same machine serves the market on Base, and more servers are planned.' : 'Switch to the test to see the run on Base Sepolia that came before.'}</p>`;
+    return;
+  }
+  const mark = `<svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4" class="mark-${spec.status || 'ready'}"/></svg>`;
+  box.innerHTML = `<h2>${esc(spec.title)}</h2>
+    ${spec.where ? `<p class="where">${esc(spec.where)}</p>` : ''}
+    <div class="status">${mark}${STATUS_TEXT[spec.status || 'ready']}</div>
+    ${spec.risk ? `<p class="risk">${esc(spec.risk)}</p>` : ''}
+    <dl>${spec.detail.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
+}
+
+function renderTables() {
+  const k = KEYS[state.mode];
+  $('#keys-intro').textContent = k.intro;
+  $('#keys-table').innerHTML = k.rows.map((r) => `<tr class="${r.danger ? 'danger' : ''}"><td class="${r.planned ? 'planned' : ''}">${esc(r.key)}</td><td>${r.kept}</td><td>${esc(r.can)}</td><td>${esc(r.stolen)}</td><td>${esc(r.lost)}</td></tr>`).join('');
+  $('#powers').innerHTML = POWERS[state.mode].map(([who, what]) => `<li><b>${esc(who)}</b>${esc(what)}</li>`).join('');
+  const p = PROOF[state.mode];
+  $('#proof-intro').textContent = p.intro;
+  $('#proof-table').innerHTML = p.rows.map((r) => `<tr><td>${esc(r.what)}<br><span style="font-weight:400;color:var(--ink-2);font-size:.88rem">${esc(r.schema)}</span></td><td>${esc(r.chain)}</td><td>${r.bytes}</td><td>${esc(r.read)}</td><td>${r.copies}</td></tr>`).join('');
+}
+
+function renderText() {
+  $('#lede').textContent = LEDE[state.mode];
+  const walk = state.lens === 'walk';
+  $('#walk').classList.toggle('on', walk);
+  if (walk) {
+    const steps = STEPS[state.mode];
+    $('#steps').innerHTML = steps.map((s, i) => `<button type="button" data-step="${i}" aria-pressed="${i === state.step}"><b>${i + 1}</b>${esc(s.name)}</button>`).join('');
+    $('#step-text').textContent = steps[state.step].text;
+    $('#caption').textContent = `Step ${state.step + 1} of ${steps.length}: ${steps[state.step].name}. The dot follows the calls and uploads of this step.`;
+  } else {
+    $('#caption').textContent = CAPTION[state.lens][state.mode];
+  }
+  for (const b of document.querySelectorAll('[data-mode]')) if (b.tagName === 'BUTTON') b.setAttribute('aria-pressed', String(b.dataset.mode === state.mode));
+  for (const b of document.querySelectorAll('.lens')) b.setAttribute('aria-pressed', String(b.dataset.lens === state.lens));
+}
+
+function writeHash() {
+  const parts = [state.mode, state.lens];
+  if (state.lens === 'walk') parts.push(String(state.step + 1));
+  history.replaceState(null, '', `#${parts.join('/')}`);
+}
+
+function refresh({ morph = false } = {}) {
+  applyClasses();
+  renderText();
+  renderDetail();
+  if (morph) { dotRun += 1; $('#dot').classList.remove('on'); morphTo(state.mode); } else { placeAll(); startDot(); }
+  writeHash();
+}
+
+function select(id) {
+  state.selected = state.selected === id ? null : id;
+  applyClasses(); renderDetail(); placeAll();
+}
+
+// ---------------------------------------------------------------- events --
+
+for (const b of document.querySelectorAll('.modes button')) {
+  b.addEventListener('click', () => {
+    if (state.mode === b.dataset.mode) return;
+    state.mode = b.dataset.mode;
+    state.step = Math.min(state.step, STEPS[state.mode].length - 1);
+    if (state.selected && !present(state.selected, state.mode)) state.selected = null;
+    renderTables();
+    refresh({ morph: true });
+  });
+}
+for (const b of document.querySelectorAll('.lens')) {
+  b.addEventListener('click', () => { state.lens = b.dataset.lens; refresh(); });
+}
+$('#steps').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-step]');
+  if (b) { state.step = Number(b.dataset.step); refresh(); }
+});
+$('#prev').addEventListener('click', () => { state.step = (state.step + STEPS[state.mode].length - 1) % STEPS[state.mode].length; refresh(); });
+$('#next').addEventListener('click', () => { state.step = (state.step + 1) % STEPS[state.mode].length; refresh(); });
+svg.addEventListener('click', () => { if (state.selected) select(state.selected); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && state.selected) select(state.selected);
+  if (state.lens === 'walk' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !(e.target instanceof HTMLInputElement)) {
+    state.step = (state.step + (e.key === 'ArrowRight' ? 1 : STEPS[state.mode].length - 1)) % STEPS[state.mode].length;
+    refresh();
+  }
+});
+
+// The address names the view, e.g. #prod/keys or #test/walk/3.
+function readHash() {
+  const [mode, lens, step] = location.hash.slice(1).split('/');
+  const before = state.mode;
+  if (mode === 'test' || mode === 'prod') state.mode = mode;
+  if (lens && (lens in CAPTION || lens === 'walk')) state.lens = lens;
+  if (step && Number(step) >= 1 && Number(step) <= STEPS[state.mode].length) state.step = Number(step) - 1;
+  if (state.selected && !present(state.selected, state.mode)) state.selected = null;
+  return before !== state.mode;
+}
+window.addEventListener('hashchange', () => {
+  const moved = readHash();
+  renderTables();
+  refresh({ morph: moved });
+});
+readHash();
+Object.assign(geo, targetGeo(state.mode));
+renderTables();
+refresh();
+if (document.fonts) document.fonts.ready.then(() => placeAll());
+})();
+</script>
+<style id="fonts">
+@font-face{font-family:'STIX Two Text';font-style:normal;font-weight:400 700;font-display:swap;src:url(data:font/woff2;base64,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) format('woff2')}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:200 900;font-display:swap;src:url(data:font/woff2;base64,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) format('woff2')}
+</style>
+</body>
+</html>
