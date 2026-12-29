@@ -103,7 +103,7 @@ One wallet key runs in one server at a time, or the two would send calls with th
 
 ## 6. Watching it
 
-`GET /api/health` answers 200 while the server follows the chain, its wallets can pay for at least 100 more calls and its disk has the room it keeps free, and 503 with the problems in words otherwise. It also says how many tasks wait for the operator. Docker checks it every half a minute (`docker compose ps` shows `healthy`).
+`GET /api/health` answers 200 while the server follows the chain, its wallets can pay for at least 100 more calls and its disk has the room it keeps free, and 503 with the problems in words otherwise. A server that reads the chain but falls behind it answers 503 too: `chainBlockSecondsAgo` is the age of the last block it has read. It also says how many tasks wait for the operator. Docker checks it every half a minute (`docker compose ps` shows `healthy`).
 
 To be written to when something goes wrong, point an uptime monitor at it from outside; the free plan of [UptimeRobot](https://uptimerobot.com) is enough. Two monitors:
 

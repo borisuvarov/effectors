@@ -41,6 +41,7 @@ import {
   type TaskView,
   type Verdict,
 } from '@effectors/protocol';
+import { LOCAL_NETWORK } from '@effectors/protocol/node';
 import { RELAY_GAS_CAP, type Chain } from './chain.js';
 import type { ServerConfig } from './config.js';
 import { HttpError, readJson, route, type Reply, type Request, type Route } from './http.js';
@@ -86,7 +87,7 @@ const TWIN_WAIT_MS = 5000;
 /** Another server with the same wallet is running: this one must not start. */
 export class AlreadyServing extends Error {}
 
-/** A server whose last look at the chain is older than this, in seconds, is not healthy (or three polls, if longer). */
+/** A server whose last look at the chain, or the last block it has read, is older than this, in seconds, is not healthy (or three polls, if longer). */
 const HEALTHY_READ_SECONDS = 120;
 
 /** How long the health check and the config keep what was learned of the wallets, in seconds... */
@@ -107,6 +108,8 @@ export type HealthReport = {
   problems: string[];
   /** Seconds since the last successful look at the chain; null before the first. */
   chainReadSecondsAgo: number | null;
+  /** Age of the last block the copy of the chain has read, in seconds; null before the first. */
+  chainBlockSecondsAgo: number | null;
   /** How many calls the server's wallets can pay for at the gas cap; null if the network did not answer. */
   walletCalls: number | null;
   /** Users' calls being sent or waiting for a wallet. */
@@ -148,6 +151,8 @@ export class App {
   private lookingOnRequest: Promise<void> | null = null;
   /** The last block the copy of the chain has read. */
   private chainBlock: number | null = null;
+  /** Block time of that block, in seconds. */
+  private chainTime: number | null = null;
   /** The answer to `GET /api/servers`, made once for each copy of the registry. */
   private serverList: ServerList | null = null;
   /** What the wallets hold and can pay for, as last asked: kept for five minutes, or half a minute when the look failed. */
@@ -221,6 +226,7 @@ export class App {
       this.library.rejudge([...fresh, ...changed]);
       this.lastChainRead = this.options.now();
       this.chainBlock = state.block;
+      this.chainTime = state.block === null ? null : state.time;
       // A task the copy now shows closed may have payouts to send: they go out now, not at the next round.
       void this.sendPayouts();
     };
@@ -920,6 +926,13 @@ export class App {
     if (readAgo === null) problems.push('the server has not read the chain yet');
     else if (readAgo > stale) problems.push(`the last successful look at the chain was ${readAgo} seconds ago`);
 
+    // A look that takes longer than the chain takes to grow by as much succeeds and still leaves the copy behind.
+    // The local network makes blocks only when there are calls, so an old last block means nothing there.
+    const blockAgo = this.chainTime === null ? null : Math.max(0, now - this.chainTime);
+    if (chain.network !== LOCAL_NETWORK.name && readAgo !== null && readAgo <= stale && blockAgo !== null && blockAgo > stale) {
+      problems.push(`the copy of the chain is ${blockAgo} seconds behind, though the last look at the chain succeeded`);
+    }
+
     if (this.library.shortOfRoom()) {
       problems.push(
         'the disk is short of the space kept free for following the chain, so the server takes in no document or file; ' +
@@ -941,6 +954,7 @@ export class App {
       ok: problems.length === 0,
       problems,
       chainReadSecondsAgo: readAgo,
+      chainBlockSecondsAgo: blockAgo,
       walletCalls: calls === null ? null : Number(calls),
       callsWaiting: chain.busy,
       heldTasks: this.store.countTasks('held'),

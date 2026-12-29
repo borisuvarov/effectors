@@ -85,6 +85,28 @@ describe('server', () => {
     expect((await server.get('/api/health')).status).toBe(200);
   });
 
+  it('says it is not healthy when a look at the chain succeeds and the copy is still far behind', async () => {
+    // The test chain makes no blocks by itself: after three hours its last one is as old as a copy that lags.
+    server.clock.now += 3 * 3600 + 60;
+    await server.app.refresh();
+    const local = await server.get('/api/health');
+    expect(local.status).toBe(200);
+    expect(local.body.chainBlockSecondsAgo).toBeGreaterThan(3 * 3600);
+
+    Object.defineProperty(server.chain, 'network', { value: 'base' });
+    const { status, body } = await server.get('/api/health');
+
+    expect(status).toBe(503);
+    expect(body.chainReadSecondsAgo).toBe(0);
+    expect(body.problems).toEqual([
+      `the copy of the chain is ${body.chainBlockSecondsAgo} seconds behind, though the last look at the chain succeeded`,
+    ]);
+
+    await net.anvil.setTime(server.clock.now);
+    await server.app.refresh();
+    expect((await server.get('/api/health')).status).toBe(200);
+  });
+
   it('says it is not healthy when its wallets run low', async () => {
     const poor = await net.wallet();
     const thin = await startTestServer(net, {}, undefined, poor.key);
