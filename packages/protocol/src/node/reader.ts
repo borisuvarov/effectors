@@ -97,6 +97,9 @@ export function narrowerLogSpan(error: unknown, span: number): number | null {
     status ??= part.status;
   }
   const text = texts.join('\n');
+  // The machine that answered is behind the one that gave the head. A narrower
+  // span does not help, and the numbers in the message are not a limit.
+  if (/beyond (the )?(current )?head/i.test(text)) return null;
   const aboutSpan = /block range|range (is )?too (large|wide|big)|limited to a \d+|\d+[\s-]*(blocks?\s*)?range|range.*exceed|exceed.*range/i;
   if (status !== 413 && !aboutSpan.test(text)) return null;
   const named = /(\d+)[\s-]*(?:blocks?\s*)?range/i.exec(text);
